@@ -273,7 +273,7 @@ export function StatsPage() {
                     <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
                         {USAGE.map(({ label, icon: Icon }) => (
                             <div key={label} className="flex items-center gap-3">
-                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-4" /></span>
+                                <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-[18px] [&_svg]:stroke-[1.75]"><Icon className="size-4" /></span>
                                 <div className="min-w-0">
                                     <dt className="text-xs text-muted-foreground">{label}</dt>
                                     <dd className="text-lg font-semibold text-muted-foreground" aria-label="Không có số liệu">—</dd>

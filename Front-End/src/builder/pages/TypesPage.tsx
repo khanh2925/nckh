@@ -38,7 +38,7 @@ function TypeTile({ color, icon }: { color?: string; icon?: string }) {
 function Idle({ text }: { text: string }) {
     return (
         <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><MousePointer2 className="size-5" /></span>
+            <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><MousePointer2 className="size-5" /></span>
             <p className="text-sm text-muted-foreground">{text}</p>
         </div>
     );

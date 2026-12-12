@@ -910,7 +910,7 @@ export function AdminTemplates() {
                                     </Section>
                                 ) : (
                                     <div className="flex flex-col items-center gap-2 rounded-xl border bg-card px-6 py-12 text-center">
-                                        <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><MousePointer2 className="size-5" /></span>
+                                        <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><MousePointer2 className="size-5" /></span>
                                         <p className="text-sm font-medium">Chọn một mẫu để sửa</p>
                                         <p className="text-sm text-muted-foreground">Mẫu Chung được thêm cho mọi loại hình.</p>
                                     </div>

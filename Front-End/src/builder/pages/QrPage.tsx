@@ -165,12 +165,12 @@ export default function QrPage() {
                 <div className="flex min-w-0 flex-col gap-6">
                     {/* Mặt bằng: bấm nút lối đi để tạo mã */}
                     <section aria-label="Vị trí mã trên mặt bằng"
-                        className="relative h-80 overflow-hidden rounded-xl border bg-muted/40 [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
-                        <EditorMap model={model} floorId={floorId}>
+                        className="relative h-80 overflow-hidden rounded-xl border bg-paper [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
+                        <EditorMap model={model} floorId={floorId} blueprint>
                             {map => <QrNodesLayer map={map} nodes={floorNodes} state={state} current={currentId} onPick={pick} />}
                         </EditorMap>
 
-                        <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border bg-background p-1 shadow-sm">
+                        <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-background p-1 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                             {model.buildings.length > 1 && (
                                 <Select value={String(floor.buildingId)} onValueChange={v => { const first = model.floorsOf(Number(v))[0]; if (first) selectFloor(first.id); }}>
                                     <SelectTrigger size="sm" className="border-0 shadow-none" aria-label="Toà nhà"><SelectValue /></SelectTrigger>
@@ -179,13 +179,13 @@ export default function QrPage() {
                             )}
                             <ToggleGroup type="single" size="sm" value={String(floorId)} onValueChange={v => v && selectFloor(Number(v))} aria-label="Tầng" className="overflow-x-auto">
                                 {building && model.floorsOf(building.id).map(f => (
-                                    <ToggleGroupItem key={f.id} value={String(f.id)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{f.name}</ToggleGroupItem>
+                                    <ToggleGroupItem key={f.id} value={String(f.id)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-foreground data-[state=on]:text-background">{f.name}</ToggleGroupItem>
                                 ))}
                             </ToggleGroup>
                         </div>
 
                         {hasCodes && (
-                            <ul aria-label="Chú giải" className="absolute top-3 right-3 z-[800] flex flex-col gap-1 rounded-lg border bg-background p-2 text-xs shadow-sm">
+                            <ul aria-label="Chú giải" className="absolute top-3 right-3 z-[800] flex flex-col gap-1 rounded-lg bg-background p-3 text-xs shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                                 {(["pasted", "printed", "created"] as QrStatus[]).map(s => (
                                     <li key={s} className="flex items-center gap-2"><span aria-hidden="true" className={`size-3.5 rounded-sm ${QR_MARK_CLASS[s]}`} />{QR_STATUS_LABEL[s]}</li>
                                 ))}
@@ -194,7 +194,7 @@ export default function QrPage() {
                         )}
 
                         {!hasCodes && (
-                            <div className="absolute top-1/2 left-1/2 z-[800] w-80 -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-background p-5 shadow-lg">
+                            <div className="absolute top-1/2 left-1/2 z-[800] w-80 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-background p-7 shadow-[0_8px_48px_rgba(0,0,0,.06)]">
                                 <p className="text-sm font-medium">{floorLabel(model, floor)} chưa có lối đi</p>
                                 <p className="mt-1 text-sm text-muted-foreground">Mỗi mã QR là một nút lối đi. Vẽ lối đi trước.</p>
                                 <Button asChild size="sm" className="mt-4"><Link to={`${base}/walkways?floor=${floorId}`}><Spline />Mở Lối đi</Link></Button>
@@ -207,7 +207,7 @@ export default function QrPage() {
                             <div className="flex items-center gap-2 border-b px-4 py-3">
                                 <ToggleGroup type="single" size="sm" variant="outline" value={filter} onValueChange={v => v && setFilter(v as Filter)} aria-label="Lọc theo trạng thái">
                                     {filters.map(([value, label, n]) => (
-                                        <ToggleGroupItem key={value} value={value} className={`gap-1.5 px-2.5 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground ${value === "issue" ? "text-destructive" : ""}`}>
+                                        <ToggleGroupItem key={value} value={value} className={`gap-1.5 px-2.5 data-[state=on]:bg-foreground data-[state=on]:text-background ${value === "issue" ? "text-destructive" : ""}`}>
                                             {label}<span className="tabular-nums opacity-70">{n}</span>
                                         </ToggleGroupItem>
                                     ))}
@@ -331,7 +331,7 @@ export default function QrPage() {
                         </>
                     ) : (
                         <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-                            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><QrCode className="size-5" /></span>
+                            <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><QrCode className="size-5" /></span>
                             <p className="text-sm text-muted-foreground">Bấm một nút lối đi trên bản đồ để tạo mã.</p>
                         </div>
                     )}

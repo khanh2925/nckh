@@ -6,42 +6,47 @@
 /* Biến của shadcn trùng tên với token khách (--muted, --accent…), nên chỉ đặt khi đang ở Builder/Admin.
    Đặt trên :root (không phải .cb-root) để hộp thoại, menu render ở cuối <body> cũng nhận đúng màu. */
 :root:has(.cb-root) {
-    --radius: 0.625rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    /* màu chủ đạo: xanh dương (shadcn theme "blue") */
-    --primary: oklch(0.546 0.245 262.881);
-    --primary-foreground: oklch(0.985 0.01 255);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.707 0.165 254.624);
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.546 0.245 262.881);
-    --sidebar-primary-foreground: oklch(0.985 0.01 255);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.707 0.165 254.624);
-    --brand: oklch(0.546 0.245 262.881);
-    --brand-foreground: oklch(0.985 0.01 255);
-    --success: oklch(0.52 0.12 155);
-    --warning: oklch(0.6 0.13 70);
+    /* Maps-In-doors Design System: giấy trắng kiểu bản vẽ kỹ thuật, mực #1d1d1f, một màu xanh hành động #0f68ea */
+    --radius: 0.5rem;            /* máy tính: nút, ô nhập 6px; thẻ 12px; viên thuốc chỉ cho nhãn */
+    --background: #ffffff;
+    --foreground: #1d1d1f;         /* Ink: mọi chữ và nét icon, không bao giờ đen tuyền */
+    --card: #ffffff;
+    --card-foreground: #1d1d1f;
+    --popover: #ffffff;
+    --popover-foreground: #1d1d1f;
+    --primary: #0f68ea;            /* Signal Blue: nút chính, mục đang chọn, tuyến đường, "bạn đang ở đây" */
+    --primary-foreground: #ffffff;
+    --secondary: #f0f2f4;          /* Mist: bề mặt nổi */
+    --secondary-foreground: #1d1d1f;
+    --muted: #f0f2f4;
+    --muted-foreground: #62666d;
+    --accent: #f0f2f4;
+    --accent-foreground: #1d1d1f;
+    --destructive: #b42318;
+    --border: #e5e6e8;             /* Fog: đường kẻ mảnh */
+    --input: #e5e6e8;
+    --ring: #0f68ea;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #1d1d1f;
+    --sidebar-primary: #0f68ea;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f0f2f4;
+    --sidebar-accent-foreground: #1d1d1f;
+    --sidebar-border: #e5e6e8;
+    --sidebar-ring: #0f68ea;
+    --brand: #0f68ea;
+    --brand-foreground: #ffffff;
+    --success: #1e7a3e;
+    --warning: #b45309;
+    --highlight: #ffcb00;          /* chỉ cho nhãn "mới", dưới 1% màn hình */
+    --paper: #fafbfc;
+    --navy: #000a3b;
+    --blue-50: #e9f1fe;
+    --focus: #d6e6fd;
 }
 
 @theme inline {
-    --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -76,6 +81,10 @@
     --color-brand-foreground: var(--brand-foreground);
     --color-success: var(--success);
     --color-warning: var(--warning);
+    --color-highlight: var(--highlight);
+    --color-paper: var(--paper);
+    --color-navy: var(--navy);
+    --color-blue-50: var(--blue-50);
 }
 
 @layer base {
@@ -84,3 +93,59 @@
     :root:has(.cb-root) * { @apply border-border outline-ring/50; }
     :root:has(.cb-root) body { @apply bg-background text-foreground font-sans antialiased; }
 }
+
+/* Hình dạng theo design system. Viết ngoài @layer để thắng các lớp tiện ích mặc định của shadcn:
+   mọi thứ bấm được là viên thuốc, thẻ bo 28,8px, ô nhập 18px, menu nổi 18px, gợi ý 12px, ô tích 6px. */
+/* Mật độ máy tính: chữ 14, điều khiển cao 32–36, bo 6–8, thẻ 12; viên thuốc chỉ cho nhãn trạng thái và bộ lọc */
+:root:has(.cb-root) [data-slot="badge"] { border-radius: 9999px; }
+:root:has(.cb-root) [data-slot="button"],
+:root:has(.cb-root) [data-slot="toggle-group-item"],
+:root:has(.cb-root) [data-slot="tabs-trigger"],
+:root:has(.cb-root) [data-sidebar="menu-button"],
+:root:has(.cb-root) [data-sidebar="menu-sub-button"] { border-radius: 6px; }
+:root:has(.cb-root) [data-slot="tabs-list"] { border-radius: 8px; }
+:root:has(.cb-root) [data-slot="input"],
+:root:has(.cb-root) [data-slot="select-trigger"],
+:root:has(.cb-root) [data-slot="textarea"] { border-radius: 6px; }
+:root:has(.cb-root) [data-slot="card"] { border-radius: 12px; box-shadow: none; }
+:root:has(.cb-root) [data-slot="dialog-content"], :root:has(.cb-root) [data-slot="alert-dialog-content"] { border-radius: 12px; box-shadow: 0 8px 48px rgba(0,0,0,.08); }
+:root:has(.cb-root) [data-slot="dropdown-menu-content"], :root:has(.cb-root) [data-slot="select-content"], :root:has(.cb-root) [data-slot="popover-content"] { border-radius: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.08); }
+:root:has(.cb-root) [data-slot="dropdown-menu-item"], :root:has(.cb-root) [data-slot="select-item"] { border-radius: 4px; }
+:root:has(.cb-root) [data-slot="tooltip-content"] { border-radius: 6px; }
+:root:has(.cb-root) [data-slot="checkbox"] { border-radius: 4px; }
+:root:has(.cb-root) [data-slot="button"][data-variant="default"]:hover { background: #0b5ad0; }
+:root:has(.cb-root) [data-slot="button"] { font-weight: 500; transition: background-color .12s cubic-bezier(.2,0,0,1); }
+
+/* Màn Đăng nhập / Đăng ký: nền bản đồ 3D (AuthMap3D) và thẻ kính mờ */
+@keyframes auth-map-flow { to { stroke-dashoffset: -842; } }
+@keyframes auth-map-drift {
+    from { transform: translate(-56%, -44%) rotateX(50deg) rotateZ(-16deg); }
+    to { transform: translate(-55%, -45%) rotateX(50deg) rotateZ(-19deg); }
+}
+@keyframes auth-map-pulse { from { transform: scale(.55); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.auth-map-flow { animation: auth-map-flow 1.2s linear infinite; }
+.auth-map-drift { animation: auth-map-drift 24s ease-in-out infinite alternate; }
+.auth-map-pulse { transform-box: fill-box; transform-origin: center; animation: auth-map-pulse 2.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+    .auth-map-flow, .auth-map-drift, .auth-map-pulse { animation: none; }
+    .auth-map-walker { display: none; }
+}
+:root:has(.cb-root) .auth-card [data-slot="input"] {
+    height: 42px; border-radius: 8px; border-color: #cfd6df; background: #ffffff; font-size: 15px; padding-inline: 12px; box-shadow: none;
+    transition: background-color .12s, border-color .12s, box-shadow .12s;
+}
+:root:has(.cb-root) .auth-card [data-slot="input"]:hover { border-color: #b4bdc9; }
+/* Trình duyệt tự điền tô nền xanh nhạt: giữ nền trắng như ô thường */
+:root:has(.cb-root) .auth-card [data-slot="input"]:-webkit-autofill { -webkit-box-shadow: 0 0 0 40px #fff inset; -webkit-text-fill-color: var(--foreground); }
+:root:has(.cb-root) .auth-card [data-slot="input"]:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 16%, transparent); }
+:root:has(.cb-root) .auth-card [data-slot="input"]:-webkit-autofill:focus-visible { -webkit-box-shadow: 0 0 0 40px #fff inset, 0 0 0 3px color-mix(in oklab, var(--primary) 16%, transparent); }
+:root:has(.cb-root) .auth-card [data-slot="input"][aria-invalid="true"] { background: #fff6f5; border-color: var(--destructive); box-shadow: 0 0 0 4px color-mix(in oklab, var(--destructive) 12%, transparent); }
+:root:has(.cb-root) .auth-card [data-slot="button"].auth-submit {
+    height: 42px; border-radius: 8px; font-size: 15px; font-weight: 600; background: #0f68ea; box-shadow: none;
+}
+:root:has(.cb-root) .auth-card [data-slot="button"].auth-submit:hover:not(:disabled) { background: #0b5ad0; }
+:root:has(.cb-root) .auth-card [data-slot="button"].auth-submit:disabled { opacity: .55; box-shadow: none; }
+:root:has(.cb-root) .auth-card [data-slot="button"].auth-ghost { height: 42px; border-radius: 8px; font-size: 14px; border-color: #cfd6df; box-shadow: none; }
+:root:has(.cb-root) .auth-card [data-slot="checkbox"] { width: 18px; height: 18px; border-radius: 4px; }
+/* Nền bản đồ thật ở trang đăng nhập: đường phố rõ hơn bản trong Viewer (ở đây không có ghim nào tranh chỗ) */
+.auth-real-map .wf-tiles-base { opacity: 1; filter: saturate(.9); }

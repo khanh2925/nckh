@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
     formatMeters, isStepSkipped, planJourney, searchPlaces, stepCandidates,
     type JourneyAnswers, type JourneyDto, type JourneyStepDto, type Place, type VenueModel
 } from "@indoor-map/core";
-import { ArrowDown, ArrowUp, CircleAlert, Clock, MapPin, MousePointer2, Plus, Route, Search, Trash2, Workflow, X } from "lucide-react";
+import { ChevronsUpDown, CircleAlert, Clock, Flag, GripVertical, HelpCircle, MapPin, Plus, Route, Search, Trash2, Workflow, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +23,7 @@ import { ErrorState } from "../../console/page";
 import { useAction, useFeedback } from "../../console/ui";
 import { floorLabel } from "../FloorList";
 import { useWorkspace } from "../Workspace";
+import JourneyMap from "../JourneyMap";
 
 const MAX_STEPS = 15;
 const MAX_QUESTIONS = 3;
@@ -47,7 +52,7 @@ function targetText(model: VenueModel, step: JourneyStepDto): string | null {
 function Idle({ icon, text }: { icon: React.ReactNode; text: string }) {
     return (
         <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground [&_svg]:size-5">{icon}</span>
+            <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]">{icon}</span>
             <p className="text-sm text-muted-foreground">{text}</p>
         </div>
     );
@@ -86,7 +91,7 @@ function PlacePicker({ model, value, onChange, label }: { model: VenueModel; val
 }
 
 // Quy trình (docs/DAC_TA_QUY_TRINH.md, UC027): chuỗi bước dẫn khách qua nhiều nơi (thủ tục → an ninh → cửa ra).
-// Trái: danh sách quy trình. Giữa: thông tin, câu hỏi đầu, các bước kèm tuyến thử. Phải: thuộc tính bước đang chọn.
+// Cột soạn: tên (kèm ô đổi quy trình), câu hỏi đầu, các bước (bấm một bước để sửa ngay tại chỗ). Phải: bản đồ hoặc sơ đồ, có ô thử tuyến.
 export default function JourneysPage() {
     const { venueId, model } = useWorkspace();
     const { confirm } = useFeedback();
@@ -99,6 +104,8 @@ export default function JourneysPage() {
     const [stepIndex, setStepIndex] = useState<number | null>(null);
     const [startId, setStartId] = useState<number | null>(null);
     const [answers, setAnswers] = useState<JourneyAnswers>({});
+    const [view, setView] = useState<"list" | "flow">("list");
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
     useEffect(() => {
         let alive = true;
@@ -106,6 +113,8 @@ export default function JourneysPage() {
             if (!alive) return;
             setList(rows);
             setError(null);
+            // Mở sẵn quy trình đầu tiên để thấy ngay tuyến trên bản đồ
+            if (rows[0]) setDraft(d => d ?? structuredClone(rows[0]!));
         }).catch((err: Error) => alive && setError(err));
         return () => {
             alive = false;
@@ -179,6 +188,101 @@ export default function JourneysPage() {
         .map(code => ({ code, name: model.typeOf(code).name, count: model.locations.filter(l => (l.type ?? "other") === code).length }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi")), [model]);
 
+    const stepEditor = draft && stepIndex != null && step ? (
+        <div className="space-y-4 border-t px-3.5 pt-3.5 pb-3">
+                <div className="space-y-2">
+                    <Label htmlFor="st-title">Tên bước</Label>
+                    <Input id="st-title" value={step.title} onChange={e => editStep(stepIndex, s => { s.title = e.target.value; })} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="st-ins">Hướng dẫn tại bước</Label>
+                    <Textarea id="st-ins" rows={3} maxLength={MAX_INSTRUCTION} value={step.instruction ?? ""} placeholder="Chuẩn bị CCCD và thẻ lên máy bay"
+                        onChange={e => editStep(stepIndex, s => { s.instruction = e.target.value; })} />
+                    <p className="text-right text-xs text-muted-foreground tabular-nums">{(step.instruction ?? "").length}/{MAX_INSTRUCTION}</p>
+                </div>
+                <div className="space-y-2">
+                    <Label>Nơi đến</Label>
+                    <Select value={step.targetLocationId != null ? "place" : "type"}
+                        onValueChange={v => editStep(stepIndex, s => {
+                            if (v === "place") { s.targetType = null; s.targetLocationId = s.targetLocationId ?? null; } else { s.targetLocationId = null; }
+                        })}>
+                        <SelectTrigger className="w-full" aria-label="Cách chọn nơi đến"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="type">Theo loại: hệ thống chọn nơi hợp lý nhất</SelectItem>
+                            <SelectItem value="place">Một điểm cụ thể</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    {step.targetLocationId != null ? (
+                        <PlacePicker model={model} value={step.targetLocationId} label="Điểm đến của bước"
+                            onChange={id => editStep(stepIndex, s => { s.targetLocationId = id; s.targetType = null; })} />
+                    ) : (
+                        <>
+                            <Select value={step.targetType ?? ""} onValueChange={v => editStep(stepIndex, s => { s.targetType = v; s.targetLocationId = null; })}>
+                                <SelectTrigger className="w-full" aria-label="Loại điểm"><SelectValue placeholder="Chọn loại điểm" /></SelectTrigger>
+                                <SelectContent>
+                                    {typesWithPlaces.map(t => <SelectItem key={t.code} value={t.code}>{t.name} ({t.count})</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                            <button type="button" className="text-xs text-primary underline-offset-4 hover:underline"
+                                onClick={() => editStep(stepIndex, s => { s.targetType = null; s.targetLocationId = stepCandidates(model, step)[0]?.id ?? model.locations[0]?.id ?? null; })}>
+                                Hoặc chọn một điểm cụ thể
+                            </button>
+                        </>
+                    )}
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="st-dwell">Thời gian ở bước (phút, ước tính)</Label>
+                    <Input id="st-dwell" type="number" min={0} max={600} value={step.dwellMinutes ?? ""} placeholder="Xếp hàng, làm thủ tục"
+                        onChange={e => editStep(stepIndex, s => { s.dwellMinutes = e.target.value === "" ? null : Math.max(0, Math.min(600, Number(e.target.value))); })} />
+                </div>
+                <label className="flex items-start justify-between gap-3">
+                    <span className="space-y-0.5">
+                        <span className="block text-sm font-medium">Bước tuỳ chọn</span>
+                        <span className="block text-xs text-muted-foreground">Khách tự bỏ qua được</span>
+                    </span>
+                    <Switch checked={Boolean(step.optional)} onCheckedChange={v => editStep(stepIndex, s => { s.optional = v; })} />
+                </label>
+                <label className="flex items-start justify-between gap-3">
+                    <span className="space-y-0.5">
+                        <span className="block text-sm font-medium">Bấm "Đã xong" mới sang bước sau</span>
+                        <span className="block text-xs text-muted-foreground">Tắt: tới nơi là tự sang bước sau</span>
+                    </span>
+                    <Switch checked={step.mustConfirm !== false} onCheckedChange={v => editStep(stepIndex, s => { s.mustConfirm = v; })} />
+                </label>
+                {draft.questions.length > 0 && (
+                    <div className="space-y-2">
+                        <Label>Bỏ qua bước khi</Label>
+                        <p className="text-xs text-muted-foreground">Bỏ khi mọi điều kiện đã chọn đều đúng.</p>
+                        {draft.questions.map(q => {
+                            const cond = step.skipIf?.find(c => c.questionId === q.id);
+                            return (
+                                <div key={q.id} className="space-y-1">
+                                    <p className="truncate text-xs">{q.text || q.id}</p>
+                                    <Select value={cond ? (cond.answer ? "yes" : "no") : "any"}
+                                        onValueChange={v => editStep(stepIndex, s => {
+                                            const rest = (s.skipIf ?? []).filter(c => c.questionId !== q.id);
+                                            s.skipIf = v === "any" ? rest : [...rest, { questionId: q.id, answer: v === "yes" }];
+                                        })}>
+                                        <SelectTrigger className="w-full" aria-label={`Điều kiện: ${q.text}`}><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="any">Không xét</SelectItem>
+                                            <SelectItem value="yes">Khách trả lời Có</SelectItem>
+                                            <SelectItem value="no">Khách trả lời Không</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            <div className="flex items-center justify-between border-t pt-3">
+                <Button variant="ghost" size="sm" className="-ml-2 text-destructive hover:text-destructive" disabled={draft.steps.length <= 1}
+                    onClick={() => { edit(j => { j.steps.splice(stepIndex, 1); }); setStepIndex(null); }}><Trash2 />Xoá bước</Button>
+                <Button variant="outline" size="sm" onClick={() => setStepIndex(null)}>Xong</Button>
+            </div>
+        </div>
+    ) : null;
+
     return (
         <div className="flex min-h-0 flex-1">
             <HeaderStatus>
@@ -196,63 +300,64 @@ export default function JourneysPage() {
                 )}
             </HeaderActions>
 
-            {/* Trái: danh sách quy trình */}
-            <aside aria-label="Danh sách quy trình" className="flex w-64 shrink-0 flex-col border-r bg-background">
-                <div className="border-b p-3">
-                    <Button variant="outline" size="sm" className="w-full" onClick={() => void open(newJourney())}><Plus />Tạo quy trình</Button>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                    {error && <div className="p-2"><ErrorState error={error} onRetry={() => setAttempt(a => a + 1)} /></div>}
-                    {!list && !error && [0, 1, 2].map(i => <Skeleton key={i} className="mb-2 h-12 rounded-md" />)}
-                    {list?.length === 0 && !draft && <p className="px-2 py-3 text-sm text-muted-foreground">Chưa có quy trình nào.</p>}
-                    {[...(list ?? []), ...(draft && !draft.id ? [draft] : [])].map(j => {
-                        const active = draft?.id === j.id;
-                        const shown = active ? draft : j;
-                        return (
-                            <button key={j.id || "new"} type="button" onClick={() => !active && void open(j)} aria-current={active || undefined}
-                                className={cn("flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-muted", active && "bg-primary/10 text-primary hover:bg-primary/10")}>
-                                <span className="w-full truncate text-sm font-medium">{shown.name || "Chưa đặt tên"}</span>
-                                <span className="text-xs text-muted-foreground">
-                                    {shown.steps.length} bước · {shown.status === "PUBLISHED" ? "Công khai" : "Nháp"}{active && dirty ? " · chưa lưu" : ""}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </aside>
-
             {/* Giữa: quy trình đang soạn */}
-            <section aria-label="Quy trình đang soạn" className="min-w-0 flex-1 overflow-y-auto bg-muted/40">
+            <section aria-label="Quy trình đang soạn" className="flex min-w-0 flex-1 bg-paper">
                 {!draft ? (
-                    <div className="mx-auto mt-16 w-96 rounded-xl border bg-background p-2 shadow-sm">
-                        <Idle icon={<Workflow />} text={list?.length ? "Chọn một quy trình bên trái để sửa, hoặc tạo quy trình mới." : "Tạo quy trình đầu tiên, ví dụ: làm thủ tục, kiểm tra an ninh, ra cửa máy bay."} />
+                    <div className="m-auto w-96 overflow-hidden rounded-xl border bg-background">
+                        {error && <div className="p-3"><ErrorState error={error} onRetry={() => setAttempt(a => a + 1)} /></div>}
+                        {!list && !error && <div className="space-y-2 p-3">{[0, 1].map(i => <Skeleton key={i} className="h-10 rounded-md" />)}</div>}
+                        {list?.length === 0 && <Idle icon={<Workflow />} text="Tạo quy trình đầu tiên, ví dụ: làm thủ tục, kiểm tra an ninh, ra cửa máy bay." />}
+                        {list && list.length > 0 && (
+                            <ul className="divide-y">
+                                {list.map(j => (
+                                    <li key={j.id}>
+                                        <button type="button" onClick={() => void open(j)} className="flex w-full flex-col items-start px-4 py-2.5 text-left hover:bg-muted">
+                                            <span className="text-sm font-medium">{j.name}</span>
+                                            <span className="text-xs text-muted-foreground">{j.steps.length} bước, {j.status === "PUBLISHED" ? "công khai" : "nháp"}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <div className="border-t p-3"><Button className="w-full" onClick={() => void open(newJourney())}><Plus />Tạo quy trình</Button></div>
                     </div>
                 ) : (
-                    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-                        <div className="space-y-4 rounded-xl border bg-background p-5">
-                            <div className="space-y-2">
-                                <Label htmlFor="jr-name">Tên quy trình</Label>
-                                <Input id="jr-name" value={draft.name} maxLength={120} onChange={e => edit(j => { j.name = e.target.value; })} />
+                    <>
+                    <div className="flex w-[400px] shrink-0 flex-col divide-y overflow-y-auto border-r bg-background">
+
+                        <div className="space-y-3 p-4">
+                            <div className="flex items-center gap-1.5">
+                                <Input id="jr-name" aria-label="Tên quy trình" value={draft.name} maxLength={120} className="h-9 font-semibold"
+                                    onChange={e => edit(j => { j.name = e.target.value; })} />
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="icon" className="size-9 shrink-0" aria-label="Đổi quy trình" title="Đổi quy trình"><ChevronsUpDown /></Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-72">
+                                        {(list ?? []).map(j => (
+                                            <DropdownMenuItem key={j.id} onSelect={() => j.id !== draft.id && void open(j)} className="flex-col items-start gap-0">
+                                                <span className={cn("w-full truncate text-sm", j.id === draft.id && "font-semibold text-primary")}>{j.id === draft.id ? draft.name : j.name}</span>
+                                                <span className="text-xs text-muted-foreground">{j.steps.length} bước, {j.status === "PUBLISHED" ? "công khai" : "nháp"}{j.id === draft.id && dirty ? ", chưa lưu" : ""}</span>
+                                            </DropdownMenuItem>
+                                        ))}
+                                        {(list?.length ?? 0) > 0 && <DropdownMenuSeparator />}
+                                        <DropdownMenuItem onSelect={() => void open(newJourney())}><Plus />Tạo quy trình mới</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="jr-desc">Mô tả cho khách</Label>
-                                <Textarea id="jr-desc" rows={2} value={draft.description ?? ""} onChange={e => edit(j => { j.description = e.target.value; })} />
-                            </div>
+                            <Textarea id="jr-desc" aria-label="Mô tả cho khách" rows={2} placeholder="Mô tả cho khách" value={draft.description ?? ""} onChange={e => edit(j => { j.description = e.target.value; })} />
                         </div>
 
-                        <div className="space-y-3 rounded-xl border bg-background p-5">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium">Câu hỏi đầu</p>
-                                    <p className="text-xs text-muted-foreground">Có/không, tối đa {MAX_QUESTIONS}. Dùng để bỏ bước không cần.</p>
-                                </div>
-                                <Button variant="outline" size="sm" disabled={draft.questions.length >= MAX_QUESTIONS}
+                        <div className="space-y-3 p-4">
+                            <div className="flex items-center justify-between gap-3">
+                                <p className="text-sm font-semibold">Câu hỏi đầu <span className="font-normal text-muted-foreground">{draft.questions.length ? `(${draft.questions.length}/${MAX_QUESTIONS})` : "Hỏi Có/Không để bỏ bước không cần"}</span></p>
+                                <Button variant="ghost" size="sm" className="-mr-2 text-primary" disabled={draft.questions.length >= MAX_QUESTIONS}
                                     onClick={() => edit(j => {
                                         const used = new Set(j.questions.map(q => q.id));
                                         let n = 1;
                                         while (used.has(`q${n}`)) n++;
                                         j.questions.push({ id: `q${n}`, text: "" });
-                                    })}><Plus />Thêm câu hỏi</Button>
+                                    })}><Plus />Thêm</Button>
                             </div>
                             {draft.questions.map((q, qi) => (
                                 <div key={q.id} className="flex items-center gap-2">
@@ -266,30 +371,13 @@ export default function JourneysPage() {
                             ))}
                         </div>
 
-                        <div className="space-y-3 rounded-xl border bg-background p-5">
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                <p className="mr-auto text-sm font-medium">Các bước</p>
+                        <div className="space-y-3 p-4">
+                            <div className="flex items-baseline justify-between gap-3">
+                                <p className="text-sm font-semibold">Các bước <span className="font-normal text-muted-foreground">({draft.steps.length})</span></p>
                                 {plan && !plan.error && (
-                                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Clock className="size-3.5" />
-                                        đi bộ {Math.max(1, Math.round(plan.walkSeconds / 60))} phút ({formatMeters(plan.distance)}) + chờ khoảng {plan.dwellMinutes} phút, ước tính
+                                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums"><Clock className="size-3.5" />
+                                        {Math.max(1, Math.round(plan.walkSeconds / 60))} phút đi bộ{plan.dwellMinutes ? `, chờ ${plan.dwellMinutes} phút` : ""}
                                     </p>
-                                )}
-                            </div>
-                            <div className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_auto]">
-                                <div className="space-y-1.5">
-                                    <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Route className="size-3.5" />Thử tuyến từ</p>
-                                    <PlacePicker model={model} value={start?.id ?? null} onChange={setStartId} label="Điểm thử tuyến" />
-                                </div>
-                                {draft.questions.length > 0 && (
-                                    <div className="space-y-2">
-                                        <p className="text-xs font-medium text-muted-foreground">Thử với câu trả lời</p>
-                                        {draft.questions.map(q => (
-                                            <label key={q.id} className="flex items-center gap-2 text-sm">
-                                                <Switch checked={answers[q.id] === true} onCheckedChange={v => setAnswers(a => ({ ...a, [q.id]: v }))} />
-                                                <span className="max-w-48 truncate">{q.text || q.id}</span>
-                                            </label>
-                                        ))}
-                                    </div>
                                 )}
                             </div>
                             {plan?.error && (
@@ -297,144 +385,158 @@ export default function JourneysPage() {
                                     <CircleAlert className="mt-0.5 size-4 shrink-0" />{plan.error}
                                 </p>
                             )}
-                            <ol className="space-y-2">
-                                {draft.steps.map((s, i) => {
-                                    const target = targetText(model, s);
-                                    const sp = plan?.steps[i];
-                                    const skipped = isStepSkipped(s, answers) || sp?.skipped;
-                                    return (
-                                        <li key={i} className={cn("flex items-start gap-3 rounded-lg border p-3", stepIndex === i && "border-primary ring-1 ring-primary", skipped && "opacity-60")}>
-                                            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{i + 1}</span>
-                                            <button type="button" onClick={() => setStepIndex(i)} className="min-w-0 flex-1 space-y-1 text-left">
-                                                <span className="block truncate text-sm font-medium">{s.title || "Chưa đặt tên"}</span>
-                                                {target
-                                                    ? <span className="block truncate text-xs text-muted-foreground">{target}</span>
-                                                    : <span className="flex items-center gap-1 text-xs text-destructive"><CircleAlert className="size-3.5" />Chưa chọn nơi đến</span>}
-                                                {sp?.skipped
-                                                    ? <span className="block text-xs text-muted-foreground">{sp.skipReason}</span>
-                                                    : sp?.place && <span className="block truncate text-xs text-primary">Tới {placeLabel(model, sp.place)}{sp.route ? `, ${formatMeters(sp.route.distance)}` : ""}</span>}
-                                                <span className="flex flex-wrap gap-1.5">
-                                                    {s.optional && <Badge variant="outline">Tuỳ chọn</Badge>}
-                                                    {(s.skipIf?.length ?? 0) > 0 && <Badge variant="outline">Có điều kiện bỏ qua</Badge>}
-                                                    {s.dwellMinutes ? <Badge variant="outline">{s.dwellMinutes} phút</Badge> : null}
-                                                </span>
-                                            </button>
-                                            <div className="flex shrink-0 flex-col">
-                                                <Button variant="ghost" size="icon" className="size-7" aria-label="Lên trên" disabled={i === 0}
-                                                    onClick={() => { edit(j => { [j.steps[i - 1], j.steps[i]] = [j.steps[i]!, j.steps[i - 1]!]; }); setStepIndex(i - 1); }}><ArrowUp /></Button>
-                                                <Button variant="ghost" size="icon" className="size-7" aria-label="Xuống dưới" disabled={i === draft.steps.length - 1}
-                                                    onClick={() => { edit(j => { [j.steps[i + 1], j.steps[i]] = [j.steps[i]!, j.steps[i + 1]!]; }); setStepIndex(i + 1); }}><ArrowDown /></Button>
-                                            </div>
-                                        </li>
-                                    );
-                                })}
-                            </ol>
+                            {(
+                                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
+                                    if (!over || active.id === over.id) return;
+                                    const from = Number(String(active.id).slice(2)), to = Number(String(over.id).slice(2));
+                                    edit(j => { j.steps = arrayMove(j.steps, from, to); });
+                                    setStepIndex(to);
+                                }}>
+                                    <SortableContext items={draft.steps.map((_, i) => `s-${i}`)} strategy={verticalListSortingStrategy}>
+                                        <ol className="space-y-1.5">
+                                            {draft.steps.map((s, i) => {
+                                                const sp = plan?.steps[i];
+                                                return (
+                                                    <SortableStep key={i} id={`s-${i}`} index={i} step={s} target={targetText(model, s)} selected={stepIndex === i}
+                                                        skipped={Boolean(isStepSkipped(s, answers) || sp?.skipped)} skipReason={sp?.skipped ? sp.skipReason : undefined}
+                                                        arrive={!sp?.skipped && sp?.route ? formatMeters(sp.route.distance) : undefined}
+                                                        onSelect={() => setStepIndex(stepIndex === i ? null : i)}>{stepIndex === i ? stepEditor : null}</SortableStep>
+                                                );
+                                            })}
+                                        </ol>
+                                    </SortableContext>
+                                </DndContext>
+                            )}
                             <Button variant="outline" size="sm" disabled={draft.steps.length >= MAX_STEPS}
                                 onClick={() => { edit(j => { j.steps.push(newStep(j.steps.length + 1)); }); setStepIndex(draft.steps.length); }}><Plus />Thêm bước</Button>
                         </div>
                     </div>
+                    <div className="relative min-w-0 flex-1">
+                        {view === "flow" ? (
+                            <div className="absolute inset-0 overflow-auto bg-paper bg-[linear-gradient(#eef0f3_1px,transparent_1px),linear-gradient(90deg,#eef0f3_1px,transparent_1px)] bg-[size:24px_24px] p-8">
+                                <JourneyFlow model={model} journey={draft} start={start} plan={plan} stepIndex={stepIndex} onSelect={setStepIndex} />
+                            </div>
+                        ) : <JourneyMap model={model} plan={plan} start={start} stepIndex={stepIndex} onSelectStep={setStepIndex} className="absolute inset-0" />}
+                        <div aria-label="Thử tuyến" className="absolute top-3 left-3 z-[900] w-72 overflow-hidden rounded-lg bg-background shadow-[0_2px_8px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.06)]">
+                            <div className="space-y-1.5 p-3">
+                                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Route className="size-3.5" />Thử tuyến, khách bắt đầu từ</p>
+                                <PlacePicker model={model} value={start?.id ?? null} onChange={setStartId} label="Điểm thử tuyến" />
+                            </div>
+                            {draft.questions.length > 0 && (
+                                <div className="space-y-2 border-t p-3">
+                                    <p className="text-xs font-medium text-muted-foreground">Khách trả lời Có</p>
+                                    {draft.questions.map(q => (
+                                        <label key={q.id} className="flex items-center gap-2 text-sm">
+                                            <Switch checked={answers[q.id] === true} onCheckedChange={v => setAnswers(a => ({ ...a, [q.id]: v }))} />
+                                            <span className="min-w-0 truncate">{q.text || q.id}</span>
+                                        </label>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                        <div role="tablist" aria-label="Cách xem" className="absolute top-3 right-3 z-[900] inline-flex gap-0.5 rounded-lg bg-background p-0.5 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
+                            {([["list", "Bản đồ"], ["flow", "Sơ đồ"]] as const).map(([v, label]) => (
+                                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                                    className={cn("h-7 rounded-md px-3 text-sm", view === v ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+                            ))}
+                        </div>
+                    </div>
+                    </>
                 )}
             </section>
 
-            {/* Phải: thuộc tính bước */}
-            <aside aria-label="Thuộc tính bước" className="flex w-80 shrink-0 flex-col overflow-y-auto border-l bg-background">
-                {!draft || stepIndex == null || !step ? (
-                    <Idle icon={<MousePointer2 />} text="Chưa chọn bước" />
-                ) : (
-                    <div className="space-y-5 p-4">
-                        <div className="flex items-center justify-between">
-                            <p className="text-sm font-semibold">Bước {stepIndex + 1}</p>
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={draft.steps.length <= 1}
-                                onClick={() => { edit(j => { j.steps.splice(stepIndex, 1); }); setStepIndex(null); }}><Trash2 />Xoá bước</Button>
+        </div>
+    );
+}
+
+/** Một bước trong danh sách: kéo tay nắm để đổi thứ tự (dnd-kit, có cả bàn phím: Space rồi mũi tên). Bấm để mở phần sửa ngay dưới. */
+function SortableStep({ id, index, step, target, selected, skipped, skipReason, arrive, onSelect, children }: {
+    id: string; index: number; step: JourneyStepDto; target: string | null; selected: boolean; skipped: boolean; skipReason?: string; arrive?: string; onSelect(): void; children?: React.ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+    const meta = [target, step.dwellMinutes ? `${step.dwellMinutes} phút` : null, step.optional ? "tuỳ chọn" : null, (step.skipIf?.length ?? 0) > 0 ? "có điều kiện" : null].filter(Boolean).join(", ");
+    return (
+        <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}
+            className={cn("rounded-lg border bg-background transition-colors", selected && "border-primary ring-1 ring-primary",
+                skipped && !selected && "opacity-60", isDragging && "relative z-10 shadow-[0_8px_48px_rgba(0,0,0,.12)]")}>
+            <div className="flex items-center gap-2 py-2 pr-3 pl-1.5">
+                <button type="button" aria-label={`Kéo để đổi thứ tự bước ${index + 1}`} className="flex h-7 w-5 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground active:cursor-grabbing" {...attributes} {...listeners}>
+                    <GripVertical className="size-4" />
+                </button>
+                <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold text-white", selected ? "bg-primary" : "bg-foreground")}>{index + 1}</span>
+                <button type="button" onClick={onSelect} aria-expanded={selected} className="min-w-0 flex-1 text-left">
+                    <span className="flex items-baseline gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{step.title || "Chưa đặt tên"}</span>
+                        {arrive && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{arrive}</span>}
+                    </span>
+                    {target
+                        ? <span className="block truncate text-xs text-muted-foreground">{skipReason ?? meta}</span>
+                        : <span className="flex items-center gap-1 text-xs text-destructive"><CircleAlert className="size-3.5" />Chưa chọn nơi đến</span>}
+                </button>
+            </div>
+            {children}
+        </li>
+    );
+}
+
+function Line() {
+    return <span aria-hidden="true" className="mx-auto block h-6 w-0.5 bg-[#c8ccd3]" />;
+}
+
+/** Sơ đồ quy trình: bắt đầu → câu hỏi → từng bước; bước có điều kiện thì vẽ nhánh "bỏ qua" vòng bên phải */
+function JourneyFlow({ model, journey, start, plan, stepIndex, onSelect }: {
+    model: VenueModel; journey: JourneyDto; start: Place | undefined; plan: ReturnType<typeof planJourney> | null; stepIndex: number | null; onSelect(i: number): void;
+}) {
+    const qText = (qid: string) => journey.questions.find(q => q.id === qid)?.text || qid;
+    return (
+        <div className="mx-auto w-full max-w-2xl">
+            <div className="mx-auto flex w-full max-w-md flex-col">
+                <div className="mx-auto flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background">
+                    <Flag className="size-4" />Bắt đầu{start ? ` tại ${start.name}` : ""}
+                </div>
+                {journey.questions.map(q => (
+                    <div key={q.id} className="contents">
+                        <Line />
+                        <div className="mx-auto flex max-w-full items-center gap-2 rounded-lg border-2 border-dashed border-[#c8ccd3] bg-background px-4 py-2.5 text-sm">
+                            <HelpCircle className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{q.text || "Câu hỏi chưa nhập"}</span>
+                            <span className="shrink-0 text-muted-foreground">Có / Không</span>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="st-title">Tên bước</Label>
-                            <Input id="st-title" value={step.title} onChange={e => editStep(stepIndex, s => { s.title = e.target.value; })} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="st-ins">Hướng dẫn tại bước</Label>
-                            <Textarea id="st-ins" rows={3} maxLength={MAX_INSTRUCTION} value={step.instruction ?? ""} placeholder="Chuẩn bị CCCD và thẻ lên máy bay"
-                                onChange={e => editStep(stepIndex, s => { s.instruction = e.target.value; })} />
-                            <p className="text-right text-xs text-muted-foreground tabular-nums">{(step.instruction ?? "").length}/{MAX_INSTRUCTION}</p>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Nơi đến</Label>
-                            <Select value={step.targetLocationId != null ? "place" : "type"}
-                                onValueChange={v => editStep(stepIndex, s => {
-                                    if (v === "place") { s.targetType = null; s.targetLocationId = s.targetLocationId ?? null; } else { s.targetLocationId = null; }
-                                })}>
-                                <SelectTrigger className="w-full" aria-label="Cách chọn nơi đến"><SelectValue /></SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="type">Theo loại: hệ thống chọn nơi hợp lý nhất</SelectItem>
-                                    <SelectItem value="place">Một điểm cụ thể</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            {step.targetLocationId != null ? (
-                                <PlacePicker model={model} value={step.targetLocationId} label="Điểm đến của bước"
-                                    onChange={id => editStep(stepIndex, s => { s.targetLocationId = id; s.targetType = null; })} />
-                            ) : (
-                                <>
-                                    <Select value={step.targetType ?? ""} onValueChange={v => editStep(stepIndex, s => { s.targetType = v; s.targetLocationId = null; })}>
-                                        <SelectTrigger className="w-full" aria-label="Loại điểm"><SelectValue placeholder="Chọn loại điểm" /></SelectTrigger>
-                                        <SelectContent>
-                                            {typesWithPlaces.map(t => <SelectItem key={t.code} value={t.code}>{t.name} ({t.count})</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                    <button type="button" className="text-xs text-primary underline-offset-4 hover:underline"
-                                        onClick={() => editStep(stepIndex, s => { s.targetType = null; s.targetLocationId = stepCandidates(model, step)[0]?.id ?? model.locations[0]?.id ?? null; })}>
-                                        Hoặc chọn một điểm cụ thể
-                                    </button>
-                                </>
-                            )}
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="st-dwell">Thời gian ở bước (phút, ước tính)</Label>
-                            <Input id="st-dwell" type="number" min={0} max={600} value={step.dwellMinutes ?? ""} placeholder="Xếp hàng, làm thủ tục"
-                                onChange={e => editStep(stepIndex, s => { s.dwellMinutes = e.target.value === "" ? null : Math.max(0, Math.min(600, Number(e.target.value))); })} />
-                        </div>
-                        <label className="flex items-start justify-between gap-3">
-                            <span className="space-y-0.5">
-                                <span className="block text-sm font-medium">Bước tuỳ chọn</span>
-                                <span className="block text-xs text-muted-foreground">Khách tự bỏ qua được</span>
-                            </span>
-                            <Switch checked={Boolean(step.optional)} onCheckedChange={v => editStep(stepIndex, s => { s.optional = v; })} />
-                        </label>
-                        <label className="flex items-start justify-between gap-3">
-                            <span className="space-y-0.5">
-                                <span className="block text-sm font-medium">Bấm "Đã xong" mới sang bước sau</span>
-                                <span className="block text-xs text-muted-foreground">Tắt: tới nơi là tự sang bước sau</span>
-                            </span>
-                            <Switch checked={step.mustConfirm !== false} onCheckedChange={v => editStep(stepIndex, s => { s.mustConfirm = v; })} />
-                        </label>
-                        {draft.questions.length > 0 && (
-                            <div className="space-y-2">
-                                <Label>Bỏ qua bước khi</Label>
-                                <p className="text-xs text-muted-foreground">Bỏ khi mọi điều kiện đã chọn đều đúng.</p>
-                                {draft.questions.map(q => {
-                                    const cond = step.skipIf?.find(c => c.questionId === q.id);
-                                    return (
-                                        <div key={q.id} className="space-y-1">
-                                            <p className="truncate text-xs">{q.text || q.id}</p>
-                                            <Select value={cond ? (cond.answer ? "yes" : "no") : "any"}
-                                                onValueChange={v => editStep(stepIndex, s => {
-                                                    const rest = (s.skipIf ?? []).filter(c => c.questionId !== q.id);
-                                                    s.skipIf = v === "any" ? rest : [...rest, { questionId: q.id, answer: v === "yes" }];
-                                                })}>
-                                                <SelectTrigger className="w-full" aria-label={`Điều kiện: ${q.text}`}><SelectValue /></SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="any">Không xét</SelectItem>
-                                                    <SelectItem value="yes">Khách trả lời Có</SelectItem>
-                                                    <SelectItem value="no">Khách trả lời Không</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
                     </div>
-                )}
-            </aside>
+                ))}
+                {journey.steps.map((s, i) => {
+                    const sp = plan?.steps[i];
+                    const conds = s.skipIf ?? [];
+                    return (
+                        <div key={i} className="contents">
+                            <Line />
+                            <div className="relative">
+                                <button type="button" onClick={() => onSelect(i)}
+                                    className={cn("flex w-full items-center gap-3 rounded-lg border bg-background px-4 py-3 text-left transition-colors hover:border-foreground/30",
+                                        s.optional && "border-dashed", stepIndex === i && "border-primary ring-1 ring-primary", sp?.skipped && "opacity-60")}>
+                                    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-[8px] text-sm font-semibold text-white", stepIndex === i ? "bg-primary" : "bg-foreground")}>{i + 1}</span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate font-semibold">{s.title || "Chưa đặt tên"}</span>
+                                        <span className="block truncate text-[13px] text-muted-foreground">
+                                            {sp?.place ? placeLabel(model, sp.place) : targetText(model, s) ?? "Chưa chọn nơi đến"}
+                                            {s.dwellMinutes ? ` · ${s.dwellMinutes} phút` : ""}
+                                        </span>
+                                        {(conds.length > 0 || s.optional) && (
+                                            <span className="mt-1 block text-xs text-muted-foreground">
+                                                ↷ {conds.length ? `Bỏ qua khi ${conds.map(c => `${qText(c.questionId).replace(/\?$/, "")}: ${c.answer ? "Có" : "Không"}`).join(", ")}` : "Khách tự bỏ qua được"}
+                                            </span>
+                                        )}
+                                    </span>
+                                    {sp?.route && !sp.skipped && <span className="shrink-0 text-[13px] font-semibold text-primary tabular-nums">{formatMeters(sp.route.distance)}</span>}
+                                </button>
+                            </div>
+                        </div>
+                    );
+                })}
+                <Line />
+                <div className="mx-auto flex items-center gap-2 rounded-full border-2 border-foreground bg-background px-4 py-2 text-sm font-semibold">
+                    <MapPin className="size-4" />Hoàn tất{plan && !plan.error ? ` · ${Math.max(1, Math.round(plan.walkSeconds / 60)) + plan.dwellMinutes} phút` : ""}
+                </div>
+            </div>
         </div>
     );
 }

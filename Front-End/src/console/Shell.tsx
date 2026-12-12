@@ -1,7 +1,8 @@
+import type React from "react";
 import { createContext, Fragment, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Link, useMatch, useNavigate } from "react-router-dom";
-import { Building2, ChartColumn, Check, ChevronsUpDown, LogOut, MapPin, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { Building2, ChartColumn, Check, ChevronsUpDown, LogOut, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import {
     Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator
 } from "@/components/ui/breadcrumb";
@@ -66,11 +67,19 @@ function initials(name?: string) {
     return (parts[0]!.charAt(0) + (parts.length > 1 ? parts[parts.length - 1]!.charAt(0) : "")).toUpperCase();
 }
 
-/** Ô logo vuông màu chủ đạo */
-export function BrandMark() {
+/** Logo LK (Long, Khánh): ô trắng viền mảnh, chữ than nét cắt phẳng như chữ biển chỉ dẫn, chấm xanh "bạn đang ở đây" trong góc chữ L */
+export function BrandMark({ className = "size-8" }: { className?: string }) {
     return (
-        <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-brand text-brand-foreground">
-            <MapPin className="size-4" strokeWidth={2.25} />
+        // Bọc trong span: nút menu của sidebar ép mọi svg con trực tiếp về 16px
+        <span aria-hidden="true" className={`flex shrink-0 ${className}`}>
+        <svg viewBox="0 0 64 64" className="size-full">
+            <rect x=".75" y=".75" width="62.5" height="62.5" rx="14" fill="#fff" stroke="#d5d9e0" strokeWidth="1.5" />
+            <clipPath id="brand-lk-clip"><rect x="0" y="15" width="64" height="34" /></clipPath>
+            <g clipPath="url(#brand-lk-clip)" stroke="#23262c" strokeWidth="6" fill="none" strokeLinejoin="miter">
+                <path d="M16 10V46H31" /><path d="M38 10V54" /><path d="M39 33.5L53 10" /><path d="M43.6 27.5L53.5 54" />
+            </g>
+            <circle cx="25.5" cy="37" r="3.8" fill="var(--primary, #1f6feb)" />
+        </svg>
         </span>
     );
 }
@@ -120,11 +129,11 @@ export function AppHeading({ title, sub, to }: { title: string; sub: string; to:
     return (
         <SidebarMenu>
             <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild>
+                <SidebarMenuButton size="lg" asChild tooltip={title}>
                     <Link to={to}>
                         <BrandMark />
-                        <span className="grid flex-1 text-left text-sm leading-tight">
-                            <span className="truncate font-medium">{title}</span>
+                        <span className="grid flex-1 text-left leading-tight">
+                            <span className="truncate text-sm font-semibold tracking-tight">{title}</span>
                             <span className="truncate text-xs text-muted-foreground">{sub}</span>
                         </span>
                     </Link>
@@ -154,26 +163,25 @@ export function ConsoleFrame({ area = "builder", crumbs, chip, heading, nav, ful
     const [slots, setSlots] = useState<Slots>({ actions: null, status: null });
     const actionsRef = useRef<HTMLDivElement>(null);
     const statusRef = useRef<HTMLDivElement>(null);
-    const [open, setOpen] = useState(!collapsed);
+    // Menu luôn hiện chữ (không tự thu thành dải icon); người dùng tự thu gọn bằng nút trên header nếu cần chỗ
+    void collapsed;
+    const [open, setOpen] = useState(true);
     useEffect(() => setSlots({ actions: actionsRef.current, status: statusRef.current }), []);
-    // Đổi sang màn biên tập thì tự thu gọn, rời đi thì mở lại; khách vẫn tự bấm được
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    useEffect(() => setOpen(!collapsed), [collapsed]);
     return (
         <SlotContext.Provider value={slots}>
-            <SidebarProvider open={open} onOpenChange={setOpen} className="h-svh overflow-hidden">
+            <SidebarProvider open={open} onOpenChange={setOpen} className="h-svh overflow-hidden" style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
                 <Sidebar collapsible="icon">
-                    <SidebarHeader>
+                    <SidebarHeader className="h-14 justify-center border-b py-0">
                         {heading ?? (area === "admin"
-                            ? <AppHeading title="Indoor Map" sub="Quản trị hệ thống" to="/admin" />
-                            : <AppHeading title="Indoor Map" sub="Builder" to="/builder" />)}
+                            ? <AppHeading title="Maps-In-doors" sub="Quản trị hệ thống" to="/admin" />
+                            : <AppHeading title="Maps-In-doors" sub="Chủ địa điểm" to="/builder" />)}
                     </SidebarHeader>
                     <SidebarContent>{nav}</SidebarContent>
                     <SidebarFooter><NavUser area={area} /></SidebarFooter>
                     <SidebarRail />
                 </Sidebar>
                 <SidebarInset className="min-w-0 overflow-hidden">
-                    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+                    <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
                         <Breadcrumb className="min-w-0">
@@ -193,7 +201,7 @@ export function ConsoleFrame({ area = "builder", crumbs, chip, heading, nav, ful
                         </Breadcrumb>
                         {chip}
                         <div ref={statusRef} className="contents" />
-                        <div ref={actionsRef} className="ml-auto flex items-center gap-2 [&_[data-slot=button]]:h-8" />
+                        <div ref={actionsRef} className="ml-auto flex items-center gap-2 [&_[data-slot=button]]:h-9" />
                     </header>
                     <div className={full ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"}>{children}</div>
                 </SidebarInset>
@@ -228,21 +236,24 @@ function SubItem({ to, label }: { to: string; label: string }) {
     const active = !!useMatch({ path: to, end: true });
     return (
         <SidebarMenuSubItem>
-            <SidebarMenuSubButton asChild isActive={active} className="data-[active=true]:bg-primary/10 data-[active=true]:text-primary"><Link to={to}>{label}</Link></SidebarMenuSubButton>
+            <SidebarMenuSubButton asChild isActive={active} className="h-8 px-3 data-[active=true]:bg-blue-50 data-[active=true]:font-semibold data-[active=true]:text-primary"><Link to={to}>{label}</Link></SidebarMenuSubButton>
         </SidebarMenuSubItem>
     );
 }
 
 export function NavItem({ to, label, icon: Icon, mark, badge, end, sub }: NavItemProps) {
     const active = !!useMatch({ path: to, end: !!end });
+    const { pathname } = useLocation();
+    // Mục con chỉ mở khi đang ở mục cha hoặc một mục con, để menu gọn
+    const showSub = active || !!sub?.some(s => pathname.startsWith(s.to));
     return (
         <SidebarMenuItem>
             <SidebarMenuButton asChild isActive={active} tooltip={label}
-                className="data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:hover:bg-primary/15 data-[active=true]:hover:text-primary">
+                className="h-8 px-2.5 text-sm data-[active=true]:bg-blue-50 data-[active=true]:font-semibold data-[active=true]:text-primary data-[active=true]:hover:bg-blue-50 data-[active=true]:hover:text-primary [&>svg]:size-4">
                 <Link to={to}>{mark ?? (Icon && <Icon />)}<span>{label}</span></Link>
             </SidebarMenuButton>
             {badge != null && <SidebarMenuBadge className="text-muted-foreground">{badge}</SidebarMenuBadge>}
-            {sub && (
+            {sub && showSub && (
                 <SidebarMenuSub>
                     {sub.map(s => <SubItem key={s.to} {...s} />)}
                 </SidebarMenuSub>
@@ -253,17 +264,20 @@ export function NavItem({ to, label, icon: Icon, mark, badge, end, sub }: NavIte
 
 /** Dấu bước dựng bản đồ: xong = tick tròn, chưa = số trong vòng tròn (cùng cỡ icon 16) */
 export function StepMark({ n, done }: { n: number; done: boolean }) {
-    return done
-        ? <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-success text-white" aria-label="Đã xong"><Check className="size-2.5" strokeWidth={3} /></span>
-        : <span className="flex size-4 shrink-0 items-center justify-center rounded-full border border-current text-[10px] leading-none font-medium" aria-hidden="true">{n}</span>;
+    // Số thứ tự bước trong vòng tròn; xong thì có dấu tick nhỏ ở góc (không đổi màu cả mục)
+    return (
+        <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] leading-none font-semibold in-data-[active=true]:bg-primary in-data-[active=true]:text-white ${done ? "bg-success/12 text-success" : "bg-muted text-muted-foreground"}`}
+            aria-label={done ? `Bước ${n}, đã xong` : `Bước ${n}`}>
+            {done ? <Check className="size-3" strokeWidth={3} /> : n}
+        </span>
+    );
 }
 
 export function GlobalNav() {
     return (
         <NavGroup label="Quản lý">
-            <NavItem to="/builder" end icon={Building2} label="Địa điểm của tôi" />
-            <NavItem to="/builder/stats" icon={ChartColumn} label="Thống kê" />
-            <NavItem to="/builder/account" icon={UserRound} label="Tài khoản" />
+            <NavItem to="/builder" end icon={Building2} label="Địa điểm" />
+            <NavItem to="/builder/stats" icon={ChartColumn} label="Báo cáo và thống kê" />
         </NavGroup>
     );
 }

@@ -1,4 +1,8 @@
+// "npm run dev:mock": trả lời /api bằng dữ liệu giả trong trình duyệt, không cần Back-End và cơ sở dữ liệu.
+// Để đầu tiên: phải cài trước khi các module khác lấy window.fetch.
+import "./mock/install";
 import { StrictMode, Suspense, lazy } from "react";
+import type React from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "bootstrap-icons/font/bootstrap-icons.css";
@@ -35,11 +39,37 @@ const CameraPage = lazy(() => import("./viewer/pages/CameraPage"));
 const ComingSoon = lazy(() => import("./portal/ComingSoon"));
 const ConsoleRoot = lazy(() => import("./console/ConsoleRoot"));
 
+// Khung chờ khi đang tải phần code của trang. Builder/Admin là trang máy tính: hiện đúng khung thanh bên + thanh trên
+// (chưa có CSS của console lúc này nên viết style trực tiếp); trang đăng nhập chỉ hiện nền; còn lại là cột điện thoại của khách.
+const CONSOLE_PATH = /^\/(builder|admin)(\/|$)/;
+const AUTH_PATH = /^\/(login|register|forgot|maintenance)(\/|$)/;
+function RouteFallback() {
+    const path = window.location.pathname;
+    if (AUTH_PATH.test(path)) return <div style={{ minHeight: "100svh", background: "#e9eff6" }} />;
+    if (CONSOLE_PATH.test(path)) {
+        const bar = (w: number | string, h = 10): React.CSSProperties => ({ width: w, height: h, borderRadius: 6, background: "#eef0f3" });
+        return (
+            <div role="status" aria-label="Đang mở" style={{ display: "flex", height: "100svh", background: "#fff" }}>
+                <div style={{ width: 240, flexShrink: 0, borderRight: "1px solid #e5e6e8", background: "#fafafa" }}>
+                    <div style={{ height: 56, borderBottom: "1px solid #e5e6e8", display: "flex", alignItems: "center", gap: 10, padding: "0 16px" }}>
+                        <div style={{ ...bar(32, 32), borderRadius: 9 }} /><div style={bar(96)} />
+                    </div>
+                    <div style={{ padding: 16, display: "grid", gap: 14 }}>{[70, 120, 100].map((w, i) => <div key={i} style={bar(w)} />)}</div>
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ height: 56, borderBottom: "1px solid #e5e6e8", display: "flex", alignItems: "center", padding: "0 16px" }}><div style={bar(140)} /></div>
+                </div>
+            </div>
+        );
+    }
+    return <div className="wf-screen wf-center"><Loading text="Đang mở…" /></div>;
+}
+
 // Bản đồ các trang. Viewer (khách tham quan) nằm dưới /v/:slug; Builder/Admin làm ở đợt 2.
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <BrowserRouter>
-            <Suspense fallback={<div className="wf-screen wf-center"><Loading text="Đang mở…" /></div>}>
+            <Suspense fallback={<RouteFallback />}>
             <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/scan" element={<GlobalScanPage />} />

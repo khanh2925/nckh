@@ -93,6 +93,17 @@ packages/core/src/
   `data-px-per-meter="100"` trên thẻ gốc (mặt bằng xuất từ LiDAR/RoomPlan, CAD có thước) thì tự áp dụng, không cần gõ.
 - **Lối đi**: sửa trên bản sao cục bộ (có hoàn tác), lưu là thay toàn bộ mạng; rời trang khi chưa lưu sẽ bị hỏi.
   Nối tầng: chọn nút thang → nối với nút chồng đúng vị trí hoặc gần nhất ở tầng kia.
+- **Chép tầng** (toà nhiều tầng giống nhau): nút "Chép tầng" ở trang Toà nhà và tầng, hoặc menu "…" của một tầng →
+  `CopyFloorDialog.tsx`; phần tính nằm ở `copyFloor.ts` (`planCopy`, thuần, không gọi API). Chỉ chép trong cùng một toà.
+  - Bản vẽ: tầng đích chưa có bản vẽ nhận cả bản vẽ + mốc; có bản vẽ cùng `width/height` chỉ nhận `anchor/end/depthScale`;
+    khác khổ thì bỏ qua (phải tự căn).
+  - Vùng (đa giác pixel) và x/y của điểm chỉ chép sang tầng cùng khổ; điểm luôn giữ lat/lng. Bỏ vùng/điểm trùng tên đã có.
+    Điểm chọn theo loại, mặc định `FIXED_TYPES` (thang máy, thang cuốn, cầu thang, WC); phòng không chép vì mỗi tầng một tên.
+  - Lối đi: nút của tầng đích bị thay hết (cạnh dính vào chúng mất theo), chép nút + cạnh cùng tầng với mã mới
+    `<toà>-<mức>-c…`. "Nối thang": đi theo thứ tự mức của cả toà, nối nút thang chép với nút chép ở tầng liền kề,
+    hoặc với nút thang sẵn có cách < 3 m nếu tầng liền kề không nằm trong lần chép.
+  - Gửi tuần tự: `setPlan` từng tầng → `createZone` → `locations/import` → `PUT walkways` (một lần). Không gộp giao dịch:
+    lỗi giữa chừng thì phần đã gửi vẫn còn.
 - **Mã QR** = id nút lối đi, URL `/q/<slug>/<mã>`. Gợi ý = nút thang + giao lộ ≥ 3 nhánh, cách nhau ≥ 30 m.
   Backend chưa có bảng mã QR nên danh sách đã chọn / đã in / đã dán (`printed[]`, thời điểm `times{}`) lưu tạm
   `localStorage["indoor-map.qr.<venueId>"]` (dữ liệu cũ vẫn đọc được). In tem: `qr-print?codes=a,b` hoặc mọi mã đã tạo.

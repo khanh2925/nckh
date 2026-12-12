@@ -173,19 +173,19 @@ export default function TestPage() {
             </aside>
 
             {/* Giữa: tuyến trên mặt bằng */}
-            <section aria-label="Tuyến trên mặt bằng" className="relative min-w-0 flex-1 bg-muted/40 [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
-                <EditorMap model={model} floorId={mapFloor} fitKey={fitKey}>
+            <section aria-label="Tuyến trên mặt bằng" className="relative min-w-0 flex-1 bg-paper [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
+                <EditorMap model={model} floorId={mapFloor} fitKey={fitKey} blueprint>
                     {map => single
                         ? <RouteLayer key="single" map={map} route={route} legIndex={legIndex} from={from} to={to} />
                         : <RouteLayer key="batch" map={map} route={pairRoute} legIndex={0} from={pair?.from ?? null} to={pair?.to ?? null} straight />}
                 </EditorMap>
 
                 {single ? (
-                    <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border bg-background p-1 shadow-sm">
+                    <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-background p-1 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                         {route && route.legs.length > 1 ? (
                             <ToggleGroup type="single" size="sm" value={String(legIndex)} onValueChange={v => v && setLeg(Number(v))} aria-label="Chặng" className="overflow-x-auto">
                                 {route.legs.map((l, i) => (
-                                    <ToggleGroupItem key={i} value={String(i)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">
+                                    <ToggleGroupItem key={i} value={String(i)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-foreground data-[state=on]:text-background">
                                         Chặng {i + 1}, {floorLabel(model, model.floorsById.get(l.floorId), " ")}
                                     </ToggleGroupItem>
                                 ))}
@@ -194,12 +194,12 @@ export default function TestPage() {
                     </div>
                 ) : pair && (
                     <>
-                        <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border bg-background py-1 pr-1 pl-3 shadow-sm">
+                        <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-background py-1 pr-1 pl-4 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                             <PairTitle pair={pair} className="text-sm font-medium" />
                             <PairBadge pair={pair} />
                             <Button asChild variant="ghost" size="sm"><Link to={`/builder/v/${venueId}/walkways?floor=${pair.from.floorId}`}><Spline />Sửa lối đi</Link></Button>
                         </div>
-                        <ul className="absolute bottom-4 left-4 z-[800] space-y-1.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-sm">
+                        <ul className="absolute bottom-4 left-4 z-[800] space-y-1.5 rounded-lg bg-background px-4 py-3 text-xs shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                             {pair.meters != null && (
                                 <li className="flex items-center gap-2">
                                     <span aria-hidden="true" className="h-1 w-5 rounded-full" style={{ background: c.signal, boxShadow: `0 0 0 1px ${c.graphite}` }} />Tuyến {pair.meters} m
@@ -227,7 +227,7 @@ export default function TestPage() {
                                         const Icon = STEP_ICON[s.kind];
                                         return (
                                             <li key={i} className="flex items-start gap-3 py-1.5">
-                                                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"><Icon className="size-4" /></span>
+                                                <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-[18px] [&_svg]:stroke-[1.75]"><Icon className="size-4" /></span>
                                                 <div className="min-w-0">
                                                     <p className="text-sm">{s.title}</p>
                                                     <p className="text-xs text-muted-foreground">{s.kind.startsWith("floor") ? s.detail : s.distance ? formatMeters(s.distance) : s.detail}</p>
@@ -287,7 +287,7 @@ export default function TestPage() {
 
 function Num({ label, value }: { label: string; value: string }) {
     return (
-        <div className="rounded-md bg-muted/50 px-2 py-1.5">
+        <div className="rounded-lg bg-muted px-3 py-2">
             <p className="text-base font-semibold tabular-nums">{value}</p>
             <p className="text-xs text-muted-foreground">{label}</p>
         </div>
@@ -297,7 +297,7 @@ function Num({ label, value }: { label: string; value: string }) {
 function Idle({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
     return (
         <div className="flex flex-col items-center gap-2 p-4 pt-14 text-center">
-            <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Icon className="size-5" /></span>
+            <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><Icon className="size-5" /></span>
             <p className="text-sm font-medium">{title}</p>
             <p className="text-sm text-muted-foreground">{text}</p>
         </div>

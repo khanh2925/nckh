@@ -42,6 +42,8 @@ interface FloorMapProps {
     onCenterChange?: (center: LatLng) => void;
     /** Bản đồ nhỏ, không tương tác */
     compact?: boolean;
+    /** Khoảng trống (px) bên trái khi vừa khít, cho bảng nổi đè lên bản đồ */
+    fitLeft?: number;
     showMarkers?: boolean;
     className?: string;
 }
@@ -132,7 +134,7 @@ interface Layers {
 
 export default function FloorMap({
     model, floorId, places, selectedId, onSelect, route, activeLeg = 0, user, accuracy = null, particles = null, heading = null, headingUp = false,
-    destination, focus = null, fitPadding = [80, 40], onCenterChange, compact = false, showMarkers = true, className = ""
+    destination, focus = null, fitPadding = [80, 40], onCenterChange, compact = false, fitLeft = 24, showMarkers = true, className = ""
 }: FloorMapProps) {
     const container = useRef<HTMLDivElement>(null);
     const mapRef = useRef<Leaflet.Map | null>(null);
@@ -336,7 +338,7 @@ export default function FloorMap({
     useEffect(() => {
         const map = mapRef.current;
         if (!ready || !map || !focusKey || !focus) return;
-        const padTL: [number, number] = [24, fitPadding[0]];
+        const padTL: [number, number] = [fitLeft, fitPadding[0]];
         const padBR: [number, number] = [compact ? 8 : 72, fitPadding[1]];
         if (focus === "floor") {
             // Vừa khít các địa điểm của tầng (bản vẽ InMapz có nhiều lề trắng); tầng chưa có địa điểm thì vừa bản vẽ

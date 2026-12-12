@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type * as Leaflet from "leaflet";
-import { Check, CircleAlert, LoaderCircle, Undo2 } from "lucide-react";
+import { Building2, Check, CircleAlert, Link2, LoaderCircle, Undo2 } from "lucide-react";
 import { normalizeText } from "@indoor-map/core";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,8 @@ export function OutlineMap({ value, onChange, center, pin, className = "min-h-11
 
     useEffect(() => {
         if (!box.current) return undefined;
-        const map = L.map(box.current, { center: center ?? [10.8231, 106.6297], zoom: center ? 17 : 12, rotateControl: false, doubleClickZoom: false });
+        const map = L.map(box.current, { center: center ?? [10.8231, 106.6297], zoom: center ? 17 : 12, rotateControl: false, doubleClickZoom: false, zoomControl: false });
+        L.control.zoom({ position: "bottomright" }).addTo(map);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 22, maxNativeZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
         layer.current = L.layerGroup().addTo(map);
         if (pin) L.marker(pin, { icon: pinIcon(), interactive: false, keyboard: false }).addTo(map);
@@ -96,29 +97,51 @@ export function OutlineMap({ value, onChange, center, pin, className = "min-h-11
     return <div ref={box} className={`cb-map ${className}`} />;
 }
 
-const STEPS = ["Thông tin", "Vị trí", "Phạm vi"];
+const STEPS: [string, string][] = [["Thông tin", "Tên, loại hình, đường dẫn"], ["Vị trí", "Chấm cổng chính trên bản đồ"], ["Phạm vi", "Khoanh khuôn viên, có thể làm sau"]];
 type Step = 1 | 2 | 3;
+/** Bản đồ ở bước 2 và 3 cao vừa màn hình: trừ thanh trên, hàng bước, đầu khối và lề dưới */
+const MAP_H = "h-[calc(100svh-292px)]";
 
 function Steps({ step }: { step: Step }) {
     return (
-        <ol aria-label="Các bước" className="flex items-center gap-3">
-            {STEPS.map((label, i) => {
+        <ol aria-label="Các bước" className="flex items-center gap-4 rounded-xl border bg-card px-5 py-3">
+            {STEPS.map(([label, hint], i) => {
                 const n = i + 1;
                 const done = n < step;
                 const on = n === step;
                 return (
-                    <li key={label} aria-current={on ? "step" : undefined} className="flex items-center gap-3">
-                        {i > 0 && <span aria-hidden="true" className="h-px w-8 bg-border" />}
-                        <span className={`flex size-6 items-center justify-center rounded-full text-xs font-medium tabular-nums ${on || done ? "bg-primary text-primary-foreground" : "border text-muted-foreground"}`}>
+                    <li key={label} aria-current={on ? "step" : undefined} className="flex min-w-0 flex-1 items-center gap-3 last:flex-none">
+                        <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums ${on || done ? "bg-primary text-primary-foreground" : "border text-muted-foreground"}`}>
                             {done ? <Check className="size-3.5" aria-hidden="true" /> : n}
                         </span>
-                        <span className={`text-sm ${on ? "font-medium" : "text-muted-foreground"}`}>
-                            {label}{done && <span className="sr-only"> (xong)</span>}
+                        <span className="flex min-w-0 flex-col">
+                            <span className={`text-sm ${on ? "font-medium" : done ? "" : "text-muted-foreground"}`}>{label}{done && <span className="sr-only"> (xong)</span>}</span>
+                            <span className="truncate text-xs text-muted-foreground">{hint}</span>
                         </span>
+                        {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px min-w-6 flex-1 ${done ? "bg-primary" : "bg-border"}`} />}
                     </li>
                 );
             })}
         </ol>
+    );
+}
+
+/** Bước 1: thẻ địa điểm như khách thấy trong danh sách, cập nhật theo ô nhập */
+function VisitorPreview({ name, kind, slug, description }: { name: string; kind: string; slug: string; description: string }) {
+    return (
+        <Section title="Khách sẽ thấy" description="Sau khi xuất bản, trong danh sách địa điểm">
+            <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-3 rounded-lg border p-3">
+                    <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><Building2 className="size-5" aria-hidden="true" /></span>
+                    <span className="flex min-w-0 flex-col">
+                        <span className={`truncate text-sm font-medium ${name.trim() ? "" : "text-muted-foreground"}`}>{name.trim() || "Tên địa điểm"}</span>
+                        <span className="text-xs text-muted-foreground">{KIND_LABEL[kind] ?? kind}</span>
+                    </span>
+                </div>
+                {description.trim() && <p className="text-sm text-muted-foreground">{description.trim()}</p>}
+                <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{window.location.host}/v/{slug || "duong-dan"}</span></p>
+            </div>
+        </Section>
     );
 }
 
@@ -194,11 +217,12 @@ export default function VenueCreatePage() {
     const slugBad = !!finalSlug && !slugOk;
 
     return (
-        <Page width="narrow" actions={actions}>
+        <Page width="full" actions={actions}>
             <Steps step={step} />
             <form id="venue-form" onSubmit={submit} aria-label="Thông tin địa điểm">
                 {step === 1 ? (
-                    <Section>
+                    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+                    <Section title="Thông tin địa điểm" description="Đổi được sau trong Cài đặt địa điểm, trừ đường dẫn sau lần xuất bản đầu">
                         <div className="grid gap-6">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
@@ -234,15 +258,17 @@ export default function VenueCreatePage() {
                             </div>
                         </div>
                     </Section>
+                    <VisitorPreview name={name} kind={kind} slug={finalSlug} description={description} />
+                    </div>
                 ) : step === 2 ? (
                     <Section title="Vị trí địa điểm" description="Tìm địa chỉ hoặc bấm lên bản đồ, rồi kéo ghim cho đúng cổng chính" flush>
-                        <LocationPicker value={pin} onChange={setPin} initialQuery={name.trim()} />
+                        <LocationPicker value={pin} onChange={setPin} initialQuery={name.trim()} mapClassName={MAP_H} />
                     </Section>
                 ) : (
                     <Section title="Phạm vi trên bản đồ" description="Khoanh quanh khuôn viên. Không bắt buộc, sửa được sau" flush
                         actions={<Button type="button" variant="outline" size="sm" onClick={() => setOutline(o => o.slice(0, -1))} disabled={!outline.length}><Undo2 />Bỏ đỉnh cuối</Button>}>
                         <div aria-label="Khoanh vùng trên bản đồ" role="group" className="relative overflow-hidden rounded-b-xl">
-                            <OutlineMap value={outline} onChange={setOutline} center={pin ?? undefined} pin={pin} />
+                            <OutlineMap value={outline} onChange={setOutline} center={pin ?? undefined} pin={pin} className={MAP_H} />
                             <dl className="absolute bottom-3 left-3 z-[800] flex items-center gap-4 rounded-lg border bg-background px-3 py-1.5 shadow-sm">
                                 <div><dt className="text-xs text-muted-foreground">Đỉnh</dt><dd className="text-sm font-medium tabular-nums">{outline.length}</dd></div>
                                 <div><dt className="text-xs text-muted-foreground">Diện tích</dt><dd className="text-sm font-medium tabular-nums">{outline.length >= 3 ? formatArea(areaM2(outline)) : "—"}</dd></div>

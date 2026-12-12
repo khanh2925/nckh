@@ -2,7 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ChevronRight, CircleCheck, Copy, MonitorSmartphone } from "lucide-react";
 import type { VenueDto } from "@indoor-map/core";
-import "@fontsource-variable/inter";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/be-vietnam-pro/600.css";
+import "@fontsource/be-vietnam-pro/700.css";
 import "./app.css";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -61,7 +64,7 @@ function PhoneBlock() {
             </header>
             <main className="flex flex-1 flex-col gap-6 p-4">
                 <section aria-labelledby="pb-t" className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-8 text-center">
-                    <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary"><MonitorSmartphone className="size-6" /></span>
+                    <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><MonitorSmartphone className="size-6" /></span>
                     <div className="space-y-1">
                         <h1 id="pb-t" className="text-lg font-semibold">Mở Builder trên máy tính</h1>
                         <p className="text-sm text-muted-foreground">Builder cần màn hình rộng từ 900 px để vẽ mặt bằng và lối đi.</p>

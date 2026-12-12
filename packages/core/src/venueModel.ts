@@ -55,9 +55,15 @@ export interface VenueModel {
 const FALLBACK_TYPE: LocationTypeDto = { code: "other", name: "Địa điểm khác", icon: "bi-geo-alt", color: "#5f6368", groupName: "service" };
 
 /** Gói GET /api/venues/{slug}/map -> các bảng tra cứu nhanh cho giao diện */
-/** Tầng không có bản vẽ là bản đồ ngoài trời (khuôn viên, công viên) vẽ thẳng trên nền bản đồ thật: dùng được GPS */
+/**
+ * Bản đồ ngoài trời (khuôn viên, công viên): dùng được GPS. Là tầng không có bản vẽ, hoặc có bản vẽ khuôn viên
+ * tự khai data-outdoor="true" trên thẻ <svg> gốc (cùng kiểu data-px-per-meter).
+ */
 export function isOutdoorFloor(floor?: Pick<FloorDto, "plan"> | null): boolean {
-    return Boolean(floor && !floor.plan);
+    if (!floor) return false;
+    if (!floor.plan) return true;
+    const root = floor.plan.svg?.match(/<svg\b[^>]*>/i)?.[0];
+    return Boolean(root && /\bdata-outdoor\s*=\s*["']true["']/i.test(root));
 }
 
 export function buildVenueModel(bundle: VenueMapDto): VenueModel {

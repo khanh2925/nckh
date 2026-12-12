@@ -291,7 +291,7 @@ export default function ImportPage() {
                         className={`flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-16 text-center transition-colors ${over ? "border-primary bg-primary/5" : error ? "border-destructive/40 bg-destructive/5" : ""}`}>
                         {error ? (
                             <>
-                                <span className="flex size-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive"><CircleAlert className="size-5" /></span>
+                                <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><CircleAlert className="size-5" /></span>
                                 <div className="space-y-1">
                                     <p role="alert" className="text-sm font-medium">Không đọc được tệp {error.file}</p>
                                     <p className="max-w-md text-sm text-muted-foreground">{error.message}</p>
@@ -300,7 +300,7 @@ export default function ImportPage() {
                             </>
                         ) : (
                             <>
-                                <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Upload className="size-5" /></span>
+                                <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><Upload className="size-5" /></span>
                                 <div className="space-y-1">
                                     <p className="text-sm font-medium">Kéo tệp vào đây</p>
                                     <p className="text-sm text-muted-foreground">CSV (UTF-8) hoặc GeoJSON</p>
@@ -334,7 +334,7 @@ export default function ImportPage() {
                 <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
                     <div className="grid gap-6">
                         <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><FileText className="size-4" /></span>
+                            <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-[18px] [&_svg]:stroke-[1.75]"><FileText className="size-4" /></span>
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-medium" title={fileName ?? ""}>{fileName ?? "Đang đọc tệp"}</p>
                                 <p className="text-xs text-muted-foreground">{reading ? "Đang đọc…" : `${records.length} dòng`}</p>

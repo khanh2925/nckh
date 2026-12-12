@@ -56,6 +56,7 @@ export default function consoleRoutes() {
                 <Route path="plan" element={<CalibratePage />} />
                 <Route path="buildings" element={<BuildingsPage />} />
                 <Route path="editor" element={<EditorPage />} />
+                <Route path="zones" element={<EditorPage mode="zones" />} />
                 <Route path="import" element={<ImportPage />} />
                 <Route path="walkways" element={<WalkwaysPage />} />
                 <Route path="types" element={<TypesPage />} />

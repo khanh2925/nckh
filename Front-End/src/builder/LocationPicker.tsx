@@ -28,7 +28,7 @@ interface Place {
 }
 
 /** Tìm địa chỉ bằng Nominatim (OpenStreetMap). Chỉ gửi đúng chuỗi người dùng gõ, giới hạn trong Việt Nam. */
-async function geocode(query: string, signal: AbortSignal): Promise<Place[]> {
+export async function geocode(query: string, signal: AbortSignal): Promise<Place[]> {
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=vn&accept-language=vi&q=${encodeURIComponent(query)}`;
     const res = await fetch(url, { signal, headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error("Không tìm được địa chỉ lúc này");
@@ -43,7 +43,11 @@ async function geocode(query: string, signal: AbortSignal): Promise<Place[]> {
  * Chọn vị trí địa điểm: tìm địa chỉ, dùng vị trí hiện tại, hoặc bấm lên bản đồ; ghim kéo được để chỉnh.
  * `initialQuery` (thường là tên địa điểm) được điền sẵn vào ô tìm.
  */
-export function LocationPicker({ value, onChange, initialQuery = "" }: { value: LatLngTuple | null; onChange(v: LatLngTuple): void; initialQuery?: string }) {
+export function LocationPicker({ value, onChange, initialQuery = "", mapClassName = "min-h-110" }: {
+    value: LatLngTuple | null; onChange(v: LatLngTuple): void; initialQuery?: string;
+    /** Chiều cao vùng bản đồ */
+    mapClassName?: string;
+}) {
     const box = useRef<HTMLDivElement>(null);
     const mapRef = useRef<Leaflet.Map | null>(null);
     const marker = useRef<Leaflet.Marker | null>(null);
@@ -59,7 +63,8 @@ export function LocationPicker({ value, onChange, initialQuery = "" }: { value: 
 
     useEffect(() => {
         if (!box.current) return undefined;
-        const map = L.map(box.current, { center: value ?? HCMC, zoom: value ? 17 : 12, rotateControl: false, doubleClickZoom: false });
+        const map = L.map(box.current, { center: value ?? HCMC, zoom: value ? 17 : 12, rotateControl: false, doubleClickZoom: false, zoomControl: false });
+        L.control.zoom({ position: "bottomright" }).addTo(map);
         L.tileLayer(TILE, { maxZoom: 22, maxNativeZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
         map.on("click", e => changeRef.current([e.latlng.lat, e.latlng.lng]));
         mapRef.current = map;
@@ -135,7 +140,7 @@ export function LocationPicker({ value, onChange, initialQuery = "" }: { value: 
 
     return (
         <div className="relative overflow-hidden rounded-b-xl">
-            <div ref={box} className="cb-map min-h-110" />
+            <div ref={box} className={`cb-map ${mapClassName}`} />
             <div className="absolute top-3 right-3 left-3 z-[800] flex flex-col gap-1">
                 {/* không dùng <form>: picker nằm trong form của trang, form lồng nhau không hợp lệ */}
                 <div className="flex gap-2" role="search">

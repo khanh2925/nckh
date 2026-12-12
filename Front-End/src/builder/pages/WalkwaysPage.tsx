@@ -25,8 +25,8 @@ import { useWorkspace } from "../Workspace";
 
 type Tool = "select" | "draw" | "link" | "connector" | "erase";
 const TOOLS: [Tool, string, string, LucideIcon][] = [
-    ["select", "Chọn và kéo", "V", MousePointer2], ["draw", "Vẽ nút và cạnh", "N", Spline], ["link", "Nối hai nút", "L", Link2],
-    ["connector", "Thang, nối tầng", "T", ArrowUpDown], ["erase", "Xoá nút, cắt cạnh", "C", Eraser]
+    ["select", "Chọn", "V", MousePointer2], ["draw", "Vẽ lối đi", "N", Spline], ["link", "Nối nút", "L", Link2],
+    ["connector", "Thang", "T", ArrowUpDown], ["erase", "Xoá", "C", Eraser]
 ];
 const HINTS: Partial<Record<Tool, string>> = {
     link: "Bấm hai nút để nối, bấm lại để gỡ cạnh",
@@ -312,7 +312,7 @@ export default function WalkwaysPage() {
             <aside aria-label="Kiểm tra đồ thị" className="flex w-64 shrink-0 flex-col border-r bg-background">
                 <div className="grid grid-cols-3 gap-2 border-b p-3">
                     {([["nút", floorNodes.length], ["cạnh", floorEdges.length], ["mét", Math.round(floorMeters)]] as const).map(([label, n]) => (
-                        <div key={label} className="rounded-md bg-muted/50 px-2 py-1.5">
+                        <div key={label} className="rounded-lg bg-muted px-3 py-2">
                             <p className="text-base font-semibold tabular-nums">{n.toLocaleString("vi-VN")}</p>
                             <p className="text-xs text-muted-foreground">{label}</p>
                         </div>
@@ -353,8 +353,8 @@ export default function WalkwaysPage() {
             </aside>
 
             {/* Giữa: mặt bằng */}
-            <section aria-label="Canvas lối đi" className="relative min-w-0 flex-1 bg-muted/40 [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
-                <EditorMap model={model} floorId={floorId}>
+            <section aria-label="Canvas lối đi" className="relative min-w-0 flex-1 bg-paper [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
+                <EditorMap model={model} floorId={floorId} blueprint>
                     {map => (
                         <>
                             <ClickLayer map={map} onClick={onMapClick} cursor={tool === "draw"} />
@@ -367,7 +367,7 @@ export default function WalkwaysPage() {
                 </EditorMap>
 
                 {/* chọn toà + tầng */}
-                <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-lg border bg-background p-1 shadow-sm">
+                <div className="absolute top-3 left-3 z-[800] flex max-w-[calc(100%-7rem)] items-center gap-2 rounded-full bg-background p-1 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                     {model.buildings.length > 1 && (
                         <Select value={String(floor.buildingId)} onValueChange={v => { const first = model.floorsOf(Number(v))[0]; if (first) selectFloor(first.id); }}>
                             <SelectTrigger size="sm" className="border-0 shadow-none" aria-label="Toà nhà"><SelectValue /></SelectTrigger>
@@ -376,30 +376,33 @@ export default function WalkwaysPage() {
                     )}
                     <ToggleGroup type="single" size="sm" value={String(floorId)} onValueChange={v => v && selectFloor(Number(v))} aria-label="Tầng" className="overflow-x-auto">
                         {buildingFloors.map(f => (
-                            <ToggleGroupItem key={f.id} value={String(f.id)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{f.name}</ToggleGroupItem>
+                            <ToggleGroupItem key={f.id} value={String(f.id)} className="px-2.5 whitespace-nowrap data-[state=on]:bg-foreground data-[state=on]:text-background">{f.name}</ToggleGroupItem>
                         ))}
                     </ToggleGroup>
                 </div>
 
                 {/* hoàn tác, làm lại */}
-                <div role="toolbar" aria-label="Hoàn tác" className="absolute top-3 right-3 z-[800] flex items-center gap-1 rounded-lg border bg-background p-1 shadow-sm">
+                <div role="toolbar" aria-label="Hoàn tác" className="absolute top-3 right-3 z-[800] flex items-center gap-1 rounded-full bg-background p-1 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
                     <ToolButton icon={Undo2} label="Hoàn tác (Ctrl+Z)" disabled={!history.length} onClick={undo} side="bottom" />
                     <ToolButton icon={Redo2} label="Làm lại (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo} side="bottom" />
                 </div>
 
                 {hint && (
-                    <div className="absolute top-16 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-3 rounded-full bg-primary px-4 py-1.5 text-sm text-primary-foreground shadow-md">
+                    <div className="absolute top-16 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-3 rounded-full bg-foreground px-4 py-1.5 text-sm text-background">
                         {hint}
-                        <Button size="sm" variant="ghost" className="h-6 rounded-full px-2 hover:bg-white/10 hover:text-primary-foreground" onClick={() => setTool("draw")}>Xong</Button>
+                        <Button size="sm" variant="ghost" className="h-6 rounded-full px-2 hover:bg-white/15 hover:text-background" onClick={() => setTool("draw")}>Xong</Button>
                     </div>
                 )}
 
                 {/* thanh công cụ */}
-                <div role="toolbar" aria-label="Công cụ vẽ" className="absolute bottom-4 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-1 rounded-lg border bg-background p-1 shadow-md">
+                <div role="toolbar" aria-label="Công cụ vẽ" className="absolute bottom-4 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-1 rounded-full bg-background p-1.5 shadow-[0_8px_48px_rgba(0,0,0,.08)] ring-1 ring-black/5">
                     {TOOLS.map(([t, label, key, icon], i) => (
                         <span key={t} className="contents">
                             {i === 1 && <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5" />}
-                            <ToolButton icon={icon} label={`${label} (${key})`} shortcut={key} pressed={tool === t} onClick={() => setTool(t)} />
+                            <button type="button" aria-pressed={tool === t} aria-keyshortcuts={key} title={`${label} (${key})`} onClick={() => setTool(t)}
+                                className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors ${tool === t ? "bg-foreground text-background" : "hover:bg-muted"}`}>
+                                {(() => { const I = icon; return <I className="size-4" />; })()}{label}
+                            </button>
                         </span>
                     ))}
                 </div>
@@ -422,7 +425,7 @@ export default function WalkwaysPage() {
                                 <ToggleGroup type="single" variant="outline" size="sm" spacing={1} value={node.connector ?? "none"} aria-label="Loại nút"
                                     onValueChange={v => v && setConnector(v === "none" ? undefined : v)} className="grid w-full grid-cols-2">
                                     {[["none", "Lối đi thường"], ...CONNECTORS.map(x => [x, x])].map(([value, label]) => (
-                                        <ToggleGroupItem key={value} value={value!} className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">{label}</ToggleGroupItem>
+                                        <ToggleGroupItem key={value} value={value!} className="data-[state=on]:bg-foreground data-[state=on]:text-background">{label}</ToggleGroupItem>
                                     ))}
                                 </ToggleGroup>
                             </div>
@@ -476,7 +479,7 @@ export default function WalkwaysPage() {
                     </>
                 ) : (
                     <div className="flex flex-col items-center gap-2 p-4 pt-14 text-center">
-                        <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Spline className="size-5" /></span>
+                        <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><Spline className="size-5" /></span>
                         <p className="text-sm font-medium">Chưa chọn nút</p>
                         <p className="text-sm text-muted-foreground">Bấm dọc hành lang để vẽ, chọn một nút để sửa thang và nối tầng.</p>
                     </div>
@@ -496,7 +499,7 @@ const TONE = {
 function CheckRow({ tone, label, onClick }: { tone: keyof typeof TONE; label: string; onClick?: () => void }) {
     const { icon: Icon, className } = TONE[tone];
     const body = <><Icon className={`size-4 shrink-0 ${className}`} /><span className="min-w-0 flex-1 truncate">{label}</span></>;
-    if (!onClick) return <div className="flex h-8 items-center gap-2 px-2 text-sm">{body}</div>;
+    if (!onClick) return <div className="flex h-9 items-center gap-2 px-3 text-sm">{body}</div>;
     return (
         <button type="button" title="Xem trên mặt bằng" onClick={onClick} className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-muted">{body}</button>
     );

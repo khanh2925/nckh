@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Check, CircleAlert, CircleDot, Clock, Eye, EyeOff, Info, LoaderCircle, Lock, RefreshCw, type LucideIcon } from "lucide-react";
+import { Check, CircleAlert, CircleDot, Clock, Eye, EyeOff, Info, LoaderCircle, Lock, Map as MapIcon, RefreshCw, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,38 +10,45 @@ import { Label } from "@/components/ui/label";
 import { authApi } from "../console/api";
 import { useAuth } from "../console/auth";
 import { ApiError } from "../console/http";
-import { BrandMark } from "../console/Shell";
-import AuthArt from "./AuthArt";
+import AuthRealMap from "./AuthRealMap";
 
-// Đăng nhập, đăng ký, quên mật khẩu, bảo trì: theo khối "login" của shadcn/ui.
-// Cột trái: logo + form (tối đa max-w-sm, căn giữa). Cột phải (màn rộng): mặt bằng minh hoạ.
+// Đăng nhập, đăng ký, quên mật khẩu, bảo trì: thẻ trắng phẳng bên trái, nền là bản đồ thật Ga T1 nghiêng nhẹ (AuthRealMap, lỗi tải thì về hình vẽ AuthMap3D).
+// Không có logo trong thẻ; Đăng nhập và Đăng ký chuyển qua lại bằng nút gạt ở đầu thẻ.
 
 export function AuthFrame({ children }: { children: ReactNode }) {
     return (
-        <div className="grid min-h-svh bg-background lg:grid-cols-2">
-            <div className="flex flex-col gap-4 p-6 md:p-10">
-                <div className="flex justify-center md:justify-start">
-                    <Link to="/" className="flex items-center gap-2 text-sm font-medium" aria-label="Indoor Map, mở bản đồ cho khách">
-                        <BrandMark />Indoor Map
-                    </Link>
+        <div className="relative min-h-svh overflow-hidden">
+            <AuthRealMap />
+            <main className="relative flex min-h-svh flex-col justify-center px-4 py-8 max-lg:items-center lg:pl-[72px]">
+                <div className="auth-card w-full max-w-[400px] rounded-xl border border-[#d9dee5] bg-white p-6 sm:p-8 sm:pb-7 shadow-[0_1px_2px_rgba(15,40,80,.06),0_12px_32px_-16px_rgba(15,40,80,.22)]">
+                    {children}
                 </div>
-                <div className="flex flex-1 items-center justify-center">
-                    <div className="w-full max-w-sm">{children}</div>
-                </div>
-            </div>
-            <div className="relative hidden overflow-hidden border-l bg-muted lg:block" aria-hidden="true">
-                <div className="absolute inset-0"><AuthArt /></div>
-            </div>
+            </main>
         </div>
     );
 }
 
 export function AuthHead({ id, title, sub }: { id: string; title: string; sub?: ReactNode }) {
     return (
-        <div className="flex flex-col items-center gap-1 text-center">
-            <h1 id={id} className="text-lg font-semibold">{title}</h1>
+        <div className="flex flex-col gap-1.5">
+            <h1 id={id} className="text-2xl leading-8 font-semibold tracking-[-0.02em]">{title}</h1>
             {sub && <p className="text-sm text-balance text-muted-foreground">{sub}</p>}
         </div>
+    );
+}
+
+/** Nút gạt Đăng nhập | Tạo tài khoản ở đầu thẻ. */
+function AuthTabs({ current }: { current: "login" | "register" }) {
+    const item = (key: "login" | "register", to: string, label: string) => (
+        <Link to={to} aria-current={current === key ? "page" : undefined}
+            className={`-mb-px flex h-10 items-center border-b-2 text-sm transition-colors ${current === key
+                ? "border-primary font-semibold text-foreground"
+                : "border-transparent font-medium text-muted-foreground hover:text-foreground"}`}>{label}</Link>
+    );
+    return (
+        <nav aria-label="Đăng nhập hoặc tạo tài khoản" className="flex gap-6 border-b border-[#e3e7ec]">
+            {item("login", "/login", "Đăng nhập")}{item("register", "/register", "Tạo tài khoản")}
+        </nav>
     );
 }
 
@@ -58,7 +65,7 @@ export function AuthNote({ tone, icon: Icon, title, children }: { tone: Tone; ic
 
 function SubmitButton({ busy, disabled, children }: { busy?: boolean; disabled?: boolean; children: ReactNode }) {
     return (
-        <Button type="submit" className="w-full" disabled={disabled || busy} aria-busy={busy || undefined}>
+        <Button type="submit" className="auth-submit mt-1 w-full" disabled={disabled || busy} aria-busy={busy || undefined}>
             {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}{children}
         </Button>
     );
@@ -71,9 +78,9 @@ function PasswordInput({ id, value, onChange, autoComplete, invalid, describedBy
     const label = show ? "Ẩn mật khẩu" : "Hiện mật khẩu";
     return (
         <div className="relative">
-            <Input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} required value={value} maxLength={100} className="pr-10"
+            <Input id={id} type={show ? "text" : "password"} autoComplete={autoComplete} required value={value} maxLength={100} className="pr-11"
                 aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={e => onChange(e.target.value)} />
-            <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-0.5 size-8 -translate-y-1/2 text-muted-foreground"
+            <Button type="button" variant="ghost" size="icon" className="absolute top-1/2 right-1.5 size-8 -translate-y-1/2 text-muted-foreground"
                 aria-label={label} title={label} aria-pressed={show} aria-controls={id} onClick={() => setShow(s => !s)}>
                 {show ? <EyeOff /> : <Eye />}
             </Button>
@@ -88,7 +95,7 @@ function Alt({ text, to, link }: { text: string; to: string; link: string }) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ---------------------------------------------------------------- đăng nhập
-type LoginError = { kind: "wrong" | "pending" | "locked" | "throttle" | "other"; message: string };
+type LoginError = { kind: "wrong" | "pending" | "locked" | "throttle" | "server" | "other"; message: string };
 
 function classify(err: unknown): LoginError {
     const message = (err as Error)?.message || "Có lỗi xảy ra";
@@ -97,6 +104,8 @@ function classify(err: unknown): LoginError {
         if (err.status === 429) return { kind: "throttle", message };
         if (err.status === 403 && /duyệt/i.test(message)) return { kind: "pending", message };
         if (err.status === 403 && /khoá/i.test(message)) return { kind: "locked", message };
+        // 0: không gọi được; 5xx không kèm lời nhắn của backend: proxy không tới được máy chủ hoặc máy chủ lỗi
+        if (err.status === 0 || (err.status >= 500 && /^Lỗi \d+$/.test(message))) return { kind: "server", message };
     }
     return { kind: "other", message };
 }
@@ -107,6 +116,7 @@ function LoginAlert({ error }: { error: LoginError }) {
         case "pending": return <AuthNote tone="warn" icon={Clock} title="Tài khoản đang chờ duyệt">Bạn đăng nhập được sau khi quản trị hệ thống duyệt.</AuthNote>;
         case "locked": return <AuthNote tone="danger" icon={Lock} title="Tài khoản đã bị khoá">Liên hệ quản trị hệ thống để mở lại.</AuthNote>;
         case "throttle": return <AuthNote tone="warn" icon={Clock} title="Tạm khoá đăng nhập">{error.message}</AuthNote>;
+        case "server": return <AuthNote tone="danger" icon={CircleAlert} title="Chưa kết nối được máy chủ">Máy chủ đang tắt hoặc gặp sự cố. Thử lại sau ít phút.</AuthNote>;
         default: return <AuthNote tone="danger" icon={CircleAlert} title="Chưa đăng nhập được">{error.message}</AuthNote>;
     }
 }
@@ -115,8 +125,9 @@ export function LoginPage() {
     const { login } = useAuth();
     const navigate = useNavigate();
     const [params] = useSearchParams();
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
+    // Bản giả (npm run dev:mock): điền sẵn tài khoản mẫu, mật khẩu gì cũng được
+    const [email, setEmail] = useState(import.meta.env.MODE === "mock" ? "chudiadiem@vidu.vn" : "");
+    const [password, setPassword] = useState(import.meta.env.MODE === "mock" ? "matkhau-mau" : "");
     const [emailTouched, setEmailTouched] = useState(false);
     const [error, setError] = useState<LoginError | null>(null);
     const [busy, setBusy] = useState(false);
@@ -132,8 +143,11 @@ export function LoginPage() {
         setError(null);
         try {
             const user = await login(email.trim(), password);
+            const home = user.role === "SYSTEM_ADMIN" ? "/admin" : "/builder";
             const next = params.get("next");
-            navigate(next && next.startsWith("/") && !next.startsWith("//") ? next : user.role === "SYSTEM_ADMIN" ? "/admin" : "/builder", { replace: true });
+            // Trang cũ chỉ dành cho quản trị hệ thống (/admin) thì tài khoản địa điểm về Builder, không dừng ở màn "Không có quyền"
+            const allowed = next && next.startsWith("/") && !next.startsWith("//") && (user.role === "SYSTEM_ADMIN" || !next.startsWith("/admin"));
+            navigate(allowed ? next : home, { replace: true });
         } catch (err) {
             setError(classify(err));
         } finally {
@@ -143,8 +157,9 @@ export function LoginPage() {
 
     return (
         <AuthFrame>
-            <form onSubmit={submit} aria-labelledby="login-title" className="flex flex-col gap-6" noValidate>
-                <AuthHead id="login-title" title="Đăng nhập" />
+            <form onSubmit={submit} aria-labelledby="login-title" className="flex flex-col gap-5" noValidate>
+                <AuthHead id="login-title" title="Chào mừng quay lại" />
+                <AuthTabs current="login" />
                 <div aria-live="assertive" className="grid gap-2 empty:hidden">
                     {error ? <LoginAlert error={error} /> : (
                         <>
@@ -153,7 +168,7 @@ export function LoginPage() {
                         </>
                     )}
                 </div>
-                <div className="grid gap-6">
+                <div className="grid gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="email">Email</Label>
                         <Input id="email" type="email" inputMode="email" spellCheck={false} autoComplete="username" required value={email}
@@ -164,13 +179,14 @@ export function LoginPage() {
                     <div className="grid gap-2">
                         <div className="flex items-center">
                             <Label htmlFor="pw">Mật khẩu</Label>
-                            <Link to="/forgot" className="ml-auto text-sm underline-offset-4 hover:underline">Quên mật khẩu?</Link>
+                            <Link to="/forgot" className="ml-auto text-[13px] font-medium text-primary underline-offset-4 hover:underline">Quên mật khẩu?</Link>
                         </div>
                         <PasswordInput id="pw" value={password} onChange={setPassword} autoComplete="current-password" invalid={error?.kind === "wrong"} />
                     </div>
                     <SubmitButton busy={busy} disabled={!email.trim() || !password}>Đăng nhập</SubmitButton>
                 </div>
-                <Alt text="Chưa có tài khoản?" to="/register" link="Đăng ký" />
+                <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-[rgba(15,40,80,.08)]" />hoặc<span className="h-px flex-1 bg-[rgba(15,40,80,.08)]" /></div>
+                <Button asChild variant="outline" className="auth-ghost w-full bg-white"><Link to="/"><MapIcon className="text-muted-foreground" />Xem bản đồ, không cần tài khoản</Link></Button>
             </form>
         </AuthFrame>
     );
@@ -220,10 +236,11 @@ export function RegisterPage() {
 
     return (
         <AuthFrame>
-            <form onSubmit={submit} aria-labelledby="reg-title" className="flex flex-col gap-6">
-                <AuthHead id="reg-title" title="Tạo tài khoản" sub="Quản trị hệ thống duyệt xong mới đăng nhập được." />
+            <form onSubmit={submit} aria-labelledby="reg-title" className="flex flex-col gap-5">
+                <AuthHead id="reg-title" title="Bắt đầu với Indoor Map" sub="Quản trị hệ thống duyệt xong mới đăng nhập được." />
+                <AuthTabs current="register" />
                 {error && <AuthNote tone="danger" icon={CircleAlert} title="Chưa gửi được đăng ký">{error}</AuthNote>}
-                <div className="grid gap-6">
+                <div className="grid gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="name">Họ và tên</Label>
                         <Input id="name" type="text" autoComplete="name" maxLength={120} required value={form.fullName} onChange={set("fullName")} />
@@ -250,7 +267,6 @@ export function RegisterPage() {
                     </div>
                     <SubmitButton busy={busy} disabled={!valid}>Tạo tài khoản</SubmitButton>
                 </div>
-                <Alt text="Đã có tài khoản?" to="/login" link="Đăng nhập" />
             </form>
         </AuthFrame>
     );

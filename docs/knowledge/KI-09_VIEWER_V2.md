@@ -84,11 +84,12 @@ Front-End/
    Chưa có nhận diện cảnh bằng AI (giai đoạn sau: DINOv2/NetVLAD so khớp ảnh mốc do chủ địa điểm chụp).
 6. **Mô phỏng đi bộ** (1,3 m/s): cho máy tính không có cảm biến và khi trình diễn.
    **Định vị nâng cao (thử nghiệm, bật trong Cài đặt)**: thay "mỗi bước cộng stepLength" bằng bộ lọc hạt theo lối đi — xem [KI-11](KI-11_INDOOR_POSITIONING_PF.md).
-7. **GPS ngoài trời (khuôn viên)**: tầng **không có bản vẽ** được coi là bản đồ ngoài trời (`isOutdoorFloor`), vẽ thẳng
-   trên nền OpenStreetMap. Trên tầng đó màn "Bạn đang ở đâu?" có thêm **Dùng GPS**, và lúc đi `useGps` theo dõi GPS:
+7. **GPS ngoài trời (khuôn viên)**: tầng **không có bản vẽ**, hoặc có bản vẽ khuôn viên khai `data-outdoor="true"` trên thẻ
+   `<svg>` gốc, được coi là bản đồ ngoài trời (`isOutdoorFloor`). Trên tầng đó màn "Bạn đang ở đâu?" có thêm **Dùng GPS**, và lúc đi `useGps` theo dõi GPS:
    sai số ≤ 20 m (`GPS_USABLE_ACCURACY`) thì `gpsTripUpdate` kéo vị trí tới chỗ gần nhất trên tuyến (không lùi khi GPS rung
    ít hơn sai số; lệch tuyến > 25 m thì lập lại tuyến), bước chân lấp khoảng giữa hai lần đo. Tầng có bản vẽ (trong nhà)
-   không bật GPS. Ví dụ: địa điểm `iuh` (khuôn viên IUH, một tầng "Mặt đất", điểm loại `building` / `campus_gate` nhóm `campus`).
+   không bật GPS. Ví dụ: địa điểm `iuh` (khuôn viên IUH, một tầng "Mặt đất" có bản vẽ khuôn viên `data-outdoor` dựng từ hình khối OpenStreetMap,
+   vùng cho từng nhà, 4 cổng, nhà xe trung tâm, mạng lối đi ngoài trời; điểm loại `building` / `campus_gate` nhóm `campus`).
 
 ## Thử nghiệm định vị ngoài thực địa
 

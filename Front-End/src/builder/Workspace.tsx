@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Outlet, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, Camera, ChevronsUpDown, ExternalLink, List, QrCode, Settings, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronsUpDown, ExternalLink, Info, QrCode, Tags, Waypoints, type LucideIcon } from "lucide-react";
 import {
     buildVenueModel, type BuildingDto, type FacilityDto, type FloorDto, type LocationDto, type LocationTypeDto, type VenueDto, type VenueModel,
     type WalkwayNetworkDto, type ZoneDto
@@ -122,25 +122,24 @@ export function useWorkspace(): WorkspaceState {
     return value;
 }
 
-// Thứ tự dựng bản đồ (sidebar "Dựng bản đồ") và công cụ phụ, giống bản thiết kế
-const STEPS: [string, string, (d: WorkspaceData) => boolean][] = [
-    ["buildings", "Toà nhà và tầng", d => d.floors.length > 0],
-    ["plan", "Mặt bằng", d => d.floors.length > 0 && d.floors.every(f => !!f.plan)],
-    ["editor", "Điểm và vùng", d => d.locations.length > 0],
-    ["walkways", "Lối đi", d => d.walkways.nodes.length > 1],
-    ["test", "Thử chỉ đường", () => false],
-    ["publish", "Xuất bản", d => d.venue.status === "PUBLISHED"]
+// Menu theo use case của Quản trị địa điểm (sơ đồ use case tổng quát): 4 bước dựng bản đồ đánh số, rồi Dẫn đường, Thiết lập
+const STEPS: [string, string, (d: WorkspaceData) => boolean, { to: string; label: string }[]?][] = [
+    ["buildings", "Mặt bằng", d => d.floors.length > 0 && d.floors.every(f => !!f.plan), [{ to: "plan", label: "Căn bản vẽ" }]],
+    ["zones", "Vùng", d => d.zones.length > 0],
+    ["editor", "Điểm quan tâm", d => d.locations.length > 0, [{ to: "import", label: "Nhập từ tệp" }]],
+    ["walkways", "Lối đi", d => d.walkways.nodes.length > 1, [{ to: "test", label: "Thử chỉ đường" }]]
 ];
-const TOOLS: [string, string, LucideIcon, string?][] = [
-    ["journeys", "Quy trình", Workflow], ["qr", "Mã QR định vị", QrCode], ["types", "Loại và tiện ích", List],
-    ["landmarks", "Mốc camera", Camera, "GĐ 2"], ["settings", "Cài đặt địa điểm", Settings]
+const GUIDE: [string, string, LucideIcon][] = [["journeys", "Quy trình", Waypoints], ["qr", "Mã QR định vị", QrCode]];
+const SETUP: [string, string, LucideIcon, { to: string; label: string }[]?][] = [
+    ["types", "Loại địa điểm", Tags], ["settings", "Thông tin địa điểm", Info, [{ to: "publish", label: "Xuất bản" }]]
 ];
 const LABEL: Record<string, string> = {
-    ...Object.fromEntries([...STEPS, ...TOOLS].map(([path, label]) => [path, label])),
-    import: "Nhập từ CSV, GeoJSON", diff: "Khác biệt bản nháp", "qr-print": "In tem mã QR"
+    ...Object.fromEntries([...STEPS, ...GUIDE, ...SETUP].map(([path, label]) => [path, label])),
+    plan: "Căn bản vẽ", test: "Thử chỉ đường", publish: "Xuất bản", landmarks: "Mốc camera",
+    import: "Nhập từ tệp", diff: "Khác biệt bản nháp", "qr-print": "In tem mã QR"
 };
 /** Màn biên tập trên bản đồ: thu sidebar về dạng icon để bản đồ rộng */
-const WIDE = new Set(["editor", "walkways", "journeys", "plan", "test"]);
+const WIDE = new Set(["editor", "zones", "walkways", "journeys", "plan", "test"]);
 
 const STATUS_TEXT: Record<string, string> = { PUBLISHED: "Đang công khai", HIDDEN: "Bị ẩn", DRAFT: "Bản nháp" };
 
@@ -176,13 +175,18 @@ function WorkspaceNav({ base, data }: { base: string; data: WorkspaceData }) {
     return (
         <>
             <NavGroup label="Dựng bản đồ">
-                {STEPS.map(([path, label, done], i) => (
+                {STEPS.map(([path, label, done, sub], i) => (
                     <NavItem key={path} to={`${base}/${path}`} label={label} mark={<StepMark n={i + 1} done={done(data)} />}
-                        sub={path === "editor" ? [{ to: `${base}/import`, label: "Nhập từ CSV, GeoJSON" }] : undefined} />
+                        sub={sub?.map(s => ({ to: `${base}/${s.to}`, label: s.label }))} />
                 ))}
             </NavGroup>
-            <NavGroup label="Công cụ">
-                {TOOLS.map(([path, label, icon, badge]) => <NavItem key={path} to={`${base}/${path}`} icon={icon} label={label} badge={badge} />)}
+            <NavGroup label="Dẫn đường">
+                {GUIDE.map(([path, label, icon]) => <NavItem key={path} to={`${base}/${path}`} icon={icon} label={label} />)}
+            </NavGroup>
+            <NavGroup label="Thiết lập">
+                {SETUP.map(([path, label, icon, sub]) => (
+                    <NavItem key={path} to={`${base}/${path}`} icon={icon} label={label} sub={sub?.map(s => ({ to: `${base}/${s.to}`, label: s.label }))} />
+                ))}
             </NavGroup>
         </>
     );

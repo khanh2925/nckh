@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type * as Leaflet from "leaflet";
+import type React from "react";
 import { anchorsFromTwoPoints, controlDistance, createProjection, describeProjection, svgPixelsPerMeter, withMeasuredDistance, type ControlPoint, type FloorDto, type PlanDto } from "@indoor-map/core";
-import { Check, CircleCheck, Layers, Minus, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, ChevronRight, CircleCheck, Layers, LoaderCircle, MapPin, Minus, MousePointerClick, Plus, RotateCcw, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,7 @@ import { HeaderActions, HeaderStatus, SaveState } from "../../console/Shell";
 import { useAction, useFeedback } from "../../console/ui";
 import { mapColors, signIcon } from "../layers";
 import { useWorkspace } from "../Workspace";
+import { geocode } from "../LocationPicker";
 
 // Tải bản vẽ mặt bằng và chấm 2 cặp điểm mốc: bấm trên bản vẽ (pixel), rồi bấm điểm tương ứng trên bản đồ (lat/lng).
 type Pick = "a-img" | "a-map" | "b-img" | "b-map" | null;
@@ -36,6 +37,12 @@ interface Mark {
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const STEPS = ["Tải bản vẽ", "Chấm 2 cặp mốc", "Đo và lưu"];
+const PICK_TEXT: Record<Exclude<Pick, null>, string> = {
+    "a-img": "Bấm mốc A trên bản vẽ (khung trái), ví dụ một góc tường hoặc chân cột",
+    "a-map": "Bấm đúng chỗ đó trên bản đồ (khung phải), hoặc dán toạ độ của nó vào ô tìm rồi nhấn Enter",
+    "b-img": "Bấm mốc B trên bản vẽ, chọn chỗ cách xa A, ví dụ góc tường đối diện",
+    "b-map": "Bấm đúng chỗ B đó trên bản đồ, hoặc dán toạ độ của nó vào ô tìm rồi nhấn Enter"
+};
 
 function sourceFromPlan(plan?: PlanDto): Source | null {
     if (!plan?.width || !plan.height || (!plan.svg && !plan.imageUrl)) return null;
@@ -158,7 +165,10 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
     const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         e.target.value = "";
-        if (!file) return;
+        if (file) await takeFile(file);
+    };
+    const [dragging, setDragging] = useState(false);
+    const takeFile = async (file: File) => {
         try {
             const next = await readFile(file);
             setSource(next);
@@ -209,65 +219,113 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
     };
 
     return (
-        <div className="flex min-h-0 flex-1">
-            <HeaderStatus><SaveState state={busy ? "saving" : dirty ? "dirty" : "saved"} /></HeaderStatus>
-            <HeaderActions>
+        <div className="flex min-h-0 flex-1 flex-col">
+            {source && <HeaderStatus><SaveState state={busy ? "saving" : dirty ? "dirty" : "saved"} /></HeaderStatus>}
+            {source && <HeaderActions>
                 <Button disabled={!canSave || busy} title={source && pairs < 2 ? `Cần thêm ${2 - pairs} cặp mốc để căn chỉnh` : undefined} onClick={() => void doSave()}>
-                    {anchors || !source ? "Lưu căn chỉnh" : "Lưu bản vẽ"}
+                    {anchors ? "Lưu căn chỉnh" : "Lưu bản vẽ"}
                 </Button>
-            </HeaderActions>
+            </HeaderActions>}
             <input ref={fileInput} type="file" accept=".svg,image/svg+xml,image/png,image/jpeg,image/webp" hidden onChange={e => void onFile(e)} />
 
-            {/* Trái: các bước, chọn tầng, tệp bản vẽ */}
-            <aside aria-label="Tầng" className="flex w-64 shrink-0 flex-col border-r bg-background">
-                <div className="border-b p-3">
-                    <ol aria-label="Các bước" className="space-y-2">
-                        {STEPS.map((label, i) => (
-                            <li key={label} aria-current={i === step ? "step" : undefined} className="flex items-center gap-2 text-sm">
-                                <span className={`flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-medium ${i < step ? "bg-success text-white" : i === step ? "bg-primary text-primary-foreground" : "border text-muted-foreground"}`}>
-                                    {i < step ? <Check className="size-3" strokeWidth={3} /> : i + 1}
-                                </span>
-                                <span className={i === step ? "font-medium" : "text-muted-foreground"}>{label}</span>
-                                {i < step && <span className="sr-only">(xong)</span>}
-                            </li>
-                        ))}
-                    </ol>
-                </div>
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
-                    <p className="px-2 pt-1 pb-2 text-xs font-medium text-muted-foreground">Tầng</p>
+            {/* Trên: chọn tầng bên trái, tiến độ 3 bước (không đánh số, tránh lẫn với số bước ở thanh bên) và tệp đang mở bên phải */}
+            <div className="flex h-12 shrink-0 items-center gap-4 border-b bg-background px-4">
+                <nav aria-label="Tầng" className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                    <span className="mr-1 shrink-0 text-xs text-muted-foreground">Tầng</span>
                     {floors.map(f => {
                         const active = f.id === floor.id;
                         return (
                             <button key={f.id} type="button" aria-current={active ? "true" : undefined} onClick={() => onFloor(f.id)}
-                                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm ${active ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted"}`}>
-                                {multiBuilding && <span className={`shrink-0 text-xs ${active ? "" : "text-muted-foreground"}`}>{buildingCode(f.buildingId)}</span>}
-                                <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                                {f.plan?.anchor && <CircleCheck className="size-4 shrink-0 text-success" aria-label="Đã căn chỉnh" />}
+                                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm transition-colors ${active ? "bg-primary/10 font-medium text-primary" : "text-foreground hover:bg-muted"}`}>
+                                {multiBuilding && <span className={`text-xs ${active ? "" : "text-muted-foreground"}`}>{buildingCode(f.buildingId)}</span>}
+                                <span className="max-w-40 truncate">{f.name}</span>
+                                {f.plan?.anchor && <CircleCheck className="size-3.5 text-success" aria-label="Đã căn chỉnh" />}
                             </button>
                         );
                     })}
-                </div>
+                </nav>
+                <ol aria-label="Các bước" className="ml-auto flex shrink-0 items-center gap-1 text-[13px]">
+                    {STEPS.map((label, i) => (
+                        <li key={label} aria-current={i === step ? "step" : undefined} className="flex items-center gap-1">
+                            {i > 0 && <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />}
+                            <span className={`flex items-center gap-1 rounded-md px-1.5 py-1 ${i < step ? "text-muted-foreground" : i === step ? "font-medium text-primary" : "text-muted-foreground"}`}>
+                                {i < step && <Check className="size-3.5 text-success" strokeWidth={2.5} aria-hidden="true" />}
+                                {label}
+                                {i < step && <span className="sr-only">(xong)</span>}
+                            </span>
+                        </li>
+                    ))}
+                </ol>
                 {source && (
-                    <div className="border-t p-3">
-                        <p className="truncate text-sm font-medium" title={source.fileName}>{source.fileName ?? "Bản vẽ đã lưu"}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">{Math.round(source.width)} × {Math.round(source.height)} px</p>
-                    </div>
+                    <span className="hidden max-w-56 shrink-0 truncate border-l pl-4 text-xs text-muted-foreground tabular-nums xl:block" title={source.fileName}>
+                        {source.fileName ?? "Bản vẽ đã lưu"}, {Math.round(source.width)} × {Math.round(source.height)} px
+                    </span>
                 )}
-            </aside>
+            </div>
 
+            <div className="flex min-h-0 flex-1">
             {/* Giữa: bản vẽ (pixel) và bản đồ nền (lat/lng) cạnh nhau */}
             {!source ? (
-                <section aria-label="Bản vẽ mặt bằng" className="relative flex min-w-0 flex-1 items-center justify-center bg-muted/40 p-6">
-                    <div className="w-80 rounded-xl border bg-background p-5 shadow-lg">
-                        <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Upload className="size-5" /></span>
-                        <p className="mt-3 text-sm font-medium">{floor.name} chưa có bản vẽ</p>
-                        <p className="mt-1 text-sm text-muted-foreground">SVG, PNG, JPG hoặc WebP, tối đa 8 MB. Không cần đúng hướng bắc.</p>
-                        <Button size="sm" className="mt-4" onClick={pickFile}><Upload />Chọn tệp bản vẽ</Button>
+                <section aria-label="Bản vẽ mặt bằng" className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_340px] gap-4 bg-paper p-4"
+                    onDragOver={e => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
+                    onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f) void takeFile(f); }}>
+                    <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card">
+                        <div className="flex h-12 shrink-0 items-center border-b px-4">
+                            <h2 className="text-sm font-semibold">Tệp bản vẽ, {multiBuilding ? `${buildingCode(floor.buildingId)}, ` : ""}{floor.name}</h2>
+                        </div>
+                        <div className="flex min-h-0 flex-1 p-4">
+                            <button type="button" onClick={pickFile}
+                                className={`flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-center outline-none transition-colors focus-visible:border-primary ${dragging ? "border-primary bg-primary/[.05]" : "border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/[.03]"}`}>
+                                <Upload className={`size-7 stroke-[1.5] ${dragging ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
+                                <span className="text-base font-medium">{dragging ? "Thả tệp để tải lên" : "Kéo thả bản vẽ vào đây"}</span>
+                                <span className="text-sm text-muted-foreground">hoặc</span>
+                                <span className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">Chọn tệp trên máy</span>
+                            </button>
+                        </div>
+                        <dl className="grid shrink-0 grid-cols-3 border-t text-sm">
+                            <div className="border-r px-4 py-2.5"><dt className="text-xs text-muted-foreground">Định dạng</dt><dd className="font-medium">SVG, PNG, JPG, WebP</dd></div>
+                            <div className="border-r px-4 py-2.5"><dt className="text-xs text-muted-foreground">Dung lượng</dt><dd className="font-medium">Tối đa 8 MB</dd></div>
+                            <div className="px-4 py-2.5"><dt className="text-xs text-muted-foreground">Bản vẽ PDF</dt><dd className="font-medium">Xuất sang SVG hoặc PNG trước</dd></div>
+                        </dl>
                     </div>
+                    <aside aria-label="Sau khi tải lên" className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card">
+                        <div className="flex h-12 shrink-0 items-center border-b px-4">
+                            <h2 className="text-sm font-semibold">Sau khi tải lên</h2>
+                        </div>
+                        <div className="flex justify-center border-b bg-muted/30 px-4 py-5"><AnchorDiagram /></div>
+                        <ul className="divide-y text-sm">
+                            {([
+                                [MousePointerClick, "Chấm A, B trên bản vẽ", "Hai góc tường dễ nhận ra, càng xa nhau càng chính xác"],
+                                [MapPin, "Chấm đúng 2 chỗ đó trên bản đồ", "Tìm tên nơi hoặc dán toạ độ để tới đúng toà nhà"],
+                                [CircleCheck, "Kiểm tra rồi lưu", "Bản vẽ tự xoay, co giãn và chồng lên bản đồ để so"]
+                            ] as const).map(([Icon, title, sub]) => (
+                                <li key={title} className="flex gap-3 px-4 py-3">
+                                    <Icon className="mt-0.5 size-[18px] shrink-0 stroke-[1.75] text-muted-foreground" aria-hidden="true" />
+                                    <div><p className="font-medium">{title}</p><p className="text-xs text-muted-foreground">{sub}</p></div>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className="mt-auto border-t px-4 py-3 text-xs text-muted-foreground">Bản vẽ không cần đúng hướng bắc.</p>
+                    </aside>
                 </section>
             ) : (
-                <section aria-label="Căn chỉnh" className="grid min-w-0 flex-1 grid-cols-2 bg-muted/40">
+                <section aria-label="Căn chỉnh" className="flex min-w-0 flex-1 flex-col bg-paper">
+                    <div role="status" className={`flex h-11 shrink-0 items-center gap-3 border-b px-4 text-sm ${pick ? "bg-primary/[.06]" : "bg-background"}`}>
+                        {pick ? (
+                            <>
+                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">{pick[0]!.toUpperCase()}</span>
+                                <span className="min-w-0 flex-1 truncate">{PICK_TEXT[pick]}</span>
+                                <Button size="sm" variant="ghost" className="h-7" onClick={() => setPick(null)}>Dừng chấm</Button>
+                            </>
+                        ) : pairs === 2 ? (
+                            <span className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="size-4 text-success" />Đủ 2 cặp mốc. Bản vẽ đã chồng lên bản đồ bên phải, kiểm tra tường có khớp không rồi lưu.</span>
+                        ) : (
+                            <span className="text-muted-foreground">Chọn một mốc ở cột bên phải để chấm tiếp.</span>
+                        )}
+                    </div>
+                    <div className="grid min-h-0 flex-1 grid-cols-2">
                     <div role="region" aria-label="Bản vẽ mặt bằng" className="relative min-w-0 overflow-hidden">
+                        {pickImage && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[790] ring-2 ring-primary ring-inset" />}
                         <ImagePane source={source} url={sourceUrl(source, svgText)} a={a.image} b={b.image} picking={pickImage}
                             onPick={xy => {
                                 setDirty(true);
@@ -275,8 +333,7 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                                 else if (pick === "b-img") { setB(m => ({ ...m, image: xy })); setPick("b-map"); }
                             }} />
                         <PaneTag title="Bản vẽ" unit="pixel" />
-                        {pickImage && <Hint onCancel={() => setPick(null)}>Bấm mốc {pick === "a-img" ? "A" : "B"} trên bản vẽ, ví dụ góc tường hoặc cột</Hint>}
-                        <div role="toolbar" aria-label="Điểm mốc" className="absolute bottom-4 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-1 rounded-lg border bg-background p-1 shadow-md">
+                        <div role="toolbar" aria-label="Điểm mốc" className="absolute bottom-4 left-1/2 z-[800] flex -translate-x-1/2 items-center gap-1 rounded-full bg-background p-1.5 shadow-[0_8px_48px_rgba(0,0,0,.08)] ring-1 ring-black/5">
                             <ToolButton label="Chấm lại mốc A" pressed={pick === "a-img" || pick === "a-map"} onClick={() => setPick("a-img")}><span className="text-sm font-semibold">A</span></ToolButton>
                             <ToolButton label="Chấm lại mốc B" pressed={pick === "b-img" || pick === "b-map"} onClick={() => setPick("b-img")}><span className="text-sm font-semibold">B</span></ToolButton>
                             <ToolButton label="Xoá cả hai mốc, chấm lại" onClick={resetMarks}><RotateCcw /></ToolButton>
@@ -285,6 +342,7 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                         </div>
                     </div>
                     <div role="region" aria-label="Bản đồ nền" className="relative min-w-0 overflow-hidden border-l">
+                        {pickMap && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[790] ring-2 ring-primary ring-inset" />}
                         <WorldPane model={model} floor={floor} a={a.latlng} b={fixedB?.latlng ?? b.latlng} picking={pickMap} overlay={overlay}
                             onPick={ll => {
                                 setDirty(true);
@@ -292,27 +350,52 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                                 else if (pick === "b-map") { setB(m => ({ ...m, latlng: ll })); setPick(null); }
                             }} />
                         <PaneTag title="Bản đồ nền" unit="lat/lng" />
-                        {pickMap && <Hint onCancel={() => setPick(null)}>Bấm vị trí {pick === "a-map" ? "A" : "B"} trên bản đồ</Hint>}
+                    </div>
                     </div>
                 </section>
             )}
 
-            {/* Phải: kết quả căn chỉnh */}
-            <aside aria-label="Kết quả" className="flex w-80 shrink-0 flex-col border-l bg-background">
+            {/* Phải: kết quả căn chỉnh (chỉ khi đã có bản vẽ) */}
+            {(source || floor.plan) && <aside aria-label="Kết quả" className="flex w-80 shrink-0 flex-col border-l bg-background">
                 <div className="border-b p-4">
                     <h2 className="text-base font-semibold">Kết quả</h2>
                     <p className="mt-1 text-xs text-muted-foreground">{multiBuilding ? `${buildingCode(floor.buildingId)}, ` : ""}{floor.name}</p>
                 </div>
                 {source ? (
                     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-                        <dl className="grid grid-cols-[5rem_1fr] items-center gap-y-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                            <dt className="text-xs text-muted-foreground">Cặp mốc</dt>
-                            <dd><Badge className={pairs === 2 ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}>{pairs}/2</Badge></dd>
-                            <dt className="text-xs text-muted-foreground">Góc xoay</dt>
-                            <dd className="font-medium tabular-nums">{info ? `${String(info.rotation).replace(".", ",").replace("-", "−")}°` : "—"}</dd>
-                            <dt className="text-xs text-muted-foreground">Tỉ lệ</dt>
-                            <dd className="font-medium tabular-nums">{mpp}</dd>
-                        </dl>
+                        <ol aria-label="Các lần chấm mốc" className="overflow-hidden rounded-lg border">
+                            {([["a-img", "A trên bản vẽ", a.image], ["a-map", "A trên bản đồ", a.latlng], ["b-img", "B trên bản vẽ", b.image], ["b-map", "B trên bản đồ", b.latlng]] as const).map(([key, label, at]) => {
+                                const current = pick === key;
+                                const where = at ? (key.endsWith("img") ? `${Math.round(at[0])}, ${Math.round(at[1])} px` : `${at[0].toFixed(6)}, ${at[1].toFixed(6)}`) : null;
+                                return (
+                                    <li key={key} className="border-b last:border-b-0">
+                                        <button type="button" onClick={() => setPick(key)} aria-current={current ? "step" : undefined}
+                                            className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${current ? "bg-primary/[.06]" : "hover:bg-muted/60"}`}>
+                                            <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${where ? "bg-success text-white" : current ? "bg-primary text-white" : "border text-muted-foreground"}`}>
+                                                {where ? <Check className="size-3.5" strokeWidth={3} /> : key[0]!.toUpperCase()}
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className={`block text-sm ${current ? "font-medium text-primary" : ""}`}>{label}</span>
+                                                <span className="block truncate text-xs text-muted-foreground tabular-nums">{where ?? (current ? "Đang chờ bấm" : "Chưa chấm")}</span>
+                                            </span>
+                                            {where && <span className="text-xs text-muted-foreground">Chấm lại</span>}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ol>
+                        {pairs < 2 && (
+                            <p className="text-xs leading-5 text-muted-foreground">Chọn 2 chỗ dễ nhận ra ở cả bản vẽ lẫn bản đồ, càng xa nhau càng chính xác, ví dụ hai góc tường đối diện của toà. Bản vẽ tự xoay và co giãn theo 2 cặp mốc này.</p>
+                        )}
+                        {pairs === 2 && (
+                            <dl className="grid grid-cols-[5rem_1fr] items-center gap-y-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                                <dt className="text-xs text-muted-foreground">Góc xoay</dt>
+                                <dd className="font-medium tabular-nums">{info ? `${String(info.rotation).replace(".", ",").replace("-", "−")}°` : "—"}</dd>
+                                <dt className="text-xs text-muted-foreground">Tỉ lệ</dt>
+                                <dd className="font-medium tabular-nums">{mpp}</dd>
+                            </dl>
+                        )}
+                        {pairs === 2 && <>
                         <div className="grid gap-2">
                             <Label htmlFor="measured">Khoảng cách thật A–B</Label>
                             <div className="relative">
@@ -352,14 +435,9 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                             </div>
                             <Slider id="op" min={0} max={1} step={0.05} value={[opacity]} onValueChange={([v]) => setOpacity(v ?? 0)} />
                         </div>
+                        </>}
                     </div>
-                ) : (
-                    <div className="flex flex-1 flex-col items-center gap-2 p-4 pt-14 text-center">
-                        <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Upload className="size-5" /></span>
-                        <p className="text-sm font-medium">Chưa có bản vẽ</p>
-                        <p className="text-sm text-muted-foreground">Tải bản vẽ rồi chấm 2 cặp mốc.</p>
-                    </div>
-                )}
+                ) : null}
                 {(source || floor.plan) && (
                     <div className="flex items-center gap-2 border-t p-3">
                         {floor.plan && <Button type="button" variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => void removePlan()}><Trash2 />Gỡ mặt bằng</Button>}
@@ -368,24 +446,42 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                             : <span className="ml-auto text-xs text-warning">Cần thêm {2 - pairs} cặp mốc</span>)}
                     </div>
                 )}
-            </aside>
+            </aside>}
+            </div>
         </div>
+    );
+}
+
+/** Hình minh hoạ cách căn: bản vẽ (pixel) bên trái, bản đồ (lat/lng) bên phải, cùng cặp mốc A, B nối sang nhau */
+function AnchorDiagram() {
+    const dot = (x: number, y: number, t: string) => (
+        <g><circle cx={x} cy={y} r="9" fill="var(--primary)" /><text x={x} y={y + 3.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">{t}</text></g>
+    );
+    return (
+        <svg viewBox="0 0 360 150" aria-hidden="true" className="w-[300px] max-w-full">
+            <g>
+                <rect x="1" y="1" width="140" height="110" rx="8" fill="#fff" stroke="#d5d9e0" />
+                <path d="M20 22h100v66H20zM20 52h46M66 22v66M92 52h28" fill="none" stroke="#9aa1ac" strokeWidth="1.5" />
+                {dot(20, 22, "A")}{dot(120, 88, "B")}
+                <text x="71" y="134" textAnchor="middle" fontSize="11" fill="#6b7280">Bản vẽ</text>
+            </g>
+            <g>
+                <rect x="219" y="1" width="140" height="110" rx="8" fill="#eef3fa" stroke="#d5d9e0" />
+                <path d="M219 40c30 6 60-4 140 8M262 1c-4 40 8 80 2 110" fill="none" stroke="#fff" strokeWidth="5" />
+                <path d="m262 30 72 18-14 52-72-18z" fill="none" stroke="#9aa1ac" strokeWidth="1.5" strokeDasharray="4 3" />
+                {dot(262, 30, "A")}{dot(320, 100, "B")}
+                <text x="289" y="134" textAnchor="middle" fontSize="11" fill="#6b7280">Bản đồ</text>
+            </g>
+            <path d="M150 50h56M150 70h56" stroke="var(--primary)" strokeWidth="1.5" strokeDasharray="3 4" />
+            <path d="m200 45 6 5-6 5M200 65l6 5-6 5" fill="none" stroke="var(--primary)" strokeWidth="1.5" />
+        </svg>
     );
 }
 
 function PaneTag({ title, unit }: { title: string; unit: string }) {
     return (
-        <div className="absolute top-3 left-3 z-[800] flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs shadow-sm">
+        <div className="absolute top-3 left-3 z-[800] flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-xs shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
             <span className="font-medium">{title}</span><span className="text-muted-foreground">{unit}</span>
-        </div>
-    );
-}
-
-function Hint({ children, onCancel }: { children: ReactNode; onCancel(): void }) {
-    return (
-        <div className="absolute top-16 left-1/2 z-[800] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-primary px-4 py-1.5 text-sm text-primary-foreground shadow-md">
-            <span className="min-w-0">{children}</span>
-            <Button size="sm" variant="ghost" className="h-6 shrink-0 rounded-full px-2 hover:bg-white/10 hover:text-primary-foreground" onClick={onCancel}>Huỷ</Button>
         </div>
     );
 }
@@ -404,16 +500,24 @@ function ToolButton({ label, pressed, onClick, children }: { label: string; pres
 /** Nút phóng to, thu nhỏ nổi ở góc phải dưới của mỗi khung bản đồ */
 function ZoomControls({ onZoom }: { onZoom(delta: 1 | -1): void }) {
     return (
-        <div className="absolute right-3 bottom-4 z-[800] flex flex-col gap-1 rounded-lg border bg-background p-1 shadow-sm">
+        <div className="absolute right-3 bottom-4 z-[800] flex flex-col gap-1 rounded-full bg-background p-1 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.04)]">
             <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Phóng to" onClick={() => onZoom(1)}><Plus /></Button>
             <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Thu nhỏ" onClick={() => onZoom(-1)}><Minus /></Button>
         </div>
     );
 }
 
-/** Lớp chứa Leaflet phủ kín khung; đang chấm mốc thì con trỏ hình chữ thập */
-const paneClass = (picking: boolean) =>
-    `absolute inset-0 [&.leaflet-container]:bg-transparent${picking ? " [&.leaflet-container]:cursor-crosshair [&_.leaflet-interactive]:cursor-crosshair" : ""}`;
+/**
+ * Lớp chứa Leaflet phủ kín khung. className của chính div Leaflet phải cố định: React ghi lại className
+ * sẽ xoá các lớp Leaflet tự thêm (leaflet-container…) làm bản đồ mất hiển thị. Con trỏ chữ thập đặt ở lớp bọc ngoài.
+ */
+function LeafletBox({ boxRef, picking }: { boxRef: React.RefObject<HTMLDivElement | null>; picking: boolean }) {
+    return (
+        <div className={picking ? "contents [&_.leaflet-container]:cursor-crosshair [&_.leaflet-interactive]:cursor-crosshair" : "contents"}>
+            <div ref={boxRef} className="absolute inset-0 [&.leaflet-container]:bg-transparent" />
+        </div>
+    );
+}
 
 /** Mốc A ô than chì, mốc B ô vàng (như bản thiết kế), nhãn ghi toạ độ của khung đó */
 function anchorIcon(label: "A" | "B", coords: string) {
@@ -436,7 +540,7 @@ function ImagePane({ source, url, a, b, picking, onPick }: { source: Source; url
         const bounds = L.latLngBounds([-source.height, 0], [0, source.width]);
         const map = L.map(box.current, { crs: L.CRS.Simple, minZoom: -12, maxZoom: 6, zoomSnap: 0.25, zoomControl: false, attributionControl: false, rotateControl: false, doubleClickZoom: false });
         L.imageOverlay(url, bounds).addTo(map);
-        map.fitBounds(bounds, { padding: [20, 20] });
+        map.fitBounds(bounds, { paddingTopLeft: [24, 56], paddingBottomRight: [64, 72] });
         marks.current = L.layerGroup().addTo(map);
         map.on("click", e => {
             if (!pickRef.current.picking) return;
@@ -462,7 +566,7 @@ function ImagePane({ source, url, a, b, picking, onPick }: { source: Source; url
 
     return (
         <>
-            <div ref={box} className={paneClass(picking)} />
+            <LeafletBox boxRef={box} picking={picking} />
             <ZoomControls onZoom={d => (d > 0 ? mapRef.current?.zoomIn() : mapRef.current?.zoomOut())} />
         </>
     );
@@ -527,8 +631,61 @@ function WorldPane({ model, floor, a, b, picking, overlay, onPick }: {
 
     return (
         <>
-            <div ref={box} className={paneClass(picking)} />
+            <LeafletBox boxRef={box} picking={picking} />
+            <MapSearch picking={picking} onGo={at => mapRef.current?.setView(at, 19)}
+                onCoords={at => { if (pickRef.current.picking) pickRef.current.onPick([Math.round(at[0] * 1e7) / 1e7, Math.round(at[1] * 1e7) / 1e7]); }} />
             <ZoomControls onZoom={d => (d > 0 ? mapRef.current?.zoomIn() : mapRef.current?.zoomOut())} />
         </>
+    );
+}
+
+/**
+ * Ô tìm trên bản đồ nền: gõ tên nơi (OpenStreetMap) hoặc dán "lat, lng" để nhảy tới.
+ * Đang chấm mốc trên bản đồ mà dán toạ độ thì chấm luôn tại toạ độ đó, khỏi phải bấm lên bản đồ.
+ */
+function MapSearch({ picking, onGo, onCoords }: { picking: boolean; onGo(at: [number, number]): void; onCoords(at: [number, number]): void }) {
+    const [q, setQ] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [results, setResults] = useState<Awaited<ReturnType<typeof geocode>>>([]);
+    const [error, setError] = useState("");
+    const go = async () => {
+        const text = q.trim();
+        setError("");
+        setResults([]);
+        const m = text.match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+        if (m) { const at: [number, number] = [Number(m[1]), Number(m[2])]; onGo(at); if (picking) { onCoords(at); setQ(""); } return; }
+        if (text.length < 3) return;
+        setBusy(true);
+        try {
+            const found = await geocode(text, new AbortController().signal);
+            if (!found.length) setError("Không tìm thấy nơi này");
+            else if (found.length === 1) onGo(found[0]!.at as [number, number]);
+            else setResults(found);
+        } catch (err) {
+            setError((err as Error).message);
+        } finally {
+            setBusy(false);
+        }
+    };
+    return (
+        <div className="absolute top-3 right-3 z-[800] w-72 max-w-[calc(100%-10rem)]">
+            <form role="search" onSubmit={e => { e.preventDefault(); void go(); }}
+                className="flex h-9 items-center gap-2 rounded-full bg-background pr-1 pl-3 shadow-[0_1px_2px_rgb(0_0_0/.08),0_0_0_1px_rgb(0_0_0/.06)]">
+                <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input value={q} onChange={e => setQ(e.target.value)} aria-label="Tìm nơi hoặc dán toạ độ" placeholder={picking ? "Dán toạ độ để chấm luôn, hoặc tìm nơi" : "Tìm nơi hoặc dán toạ độ"}
+                    className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                {busy && <LoaderCircle className="mr-2 size-4 shrink-0 animate-spin text-muted-foreground" aria-label="Đang tìm" />}
+            </form>
+            {(results.length > 0 || error) && (
+                <div className="mt-1 overflow-hidden rounded-xl bg-background text-sm shadow-[0_8px_24px_rgba(0,0,0,.12),0_0_0_1px_rgb(0_0_0/.06)]">
+                    {error ? <p className="px-3 py-2 text-muted-foreground">{error}</p> : results.map((r, i) => (
+                        <button key={i} type="button" onClick={() => { onGo(r.at as [number, number]); setResults([]); }} className="block w-full px-3 py-2 text-left hover:bg-muted">
+                            <span className="block truncate font-medium">{r.label}</span>
+                            <span className="block truncate text-xs text-muted-foreground">{r.detail}</span>
+                        </button>
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }
