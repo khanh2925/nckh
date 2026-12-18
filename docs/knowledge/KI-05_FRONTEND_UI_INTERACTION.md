@@ -96,3 +96,9 @@ Giao diện: `admin/admin.css`, font Be Vietnam Pro (Google Fonts trong `index.h
 ## API khi deploy cloud
 
 locationApi.js dùng VITE_API_BASE_URL là origin Render ở production; không đặt biến thì local dùng /api qua Vite proxy, bản build dùng file JSON trong public/data. Bản build không có Admin (`canEdit`). Không đặt credentials database trong frontend. Chi tiết tại [hướng dẫn](../CLOUD_DEPLOYMENT.md).
+
+## Bản thử IndoorMap trên Expo
+
+- `Mobile-App/src/app/index.js` và `Mobile-App/App.js` dùng chung `src/indoor/Explorer.js` cho Expo Router và Snack. Bản cũ vẫn mở được ở `/airport`.
+- `src/indoor/catalog.js` định nghĩa nhóm điểm, nhãn và tiện ích theo địa điểm. Nhóm hiển thị phụ thuộc vào các điểm hiện có trong tòa nhà. Sân bay dùng `src/data/plans.js`. Trường học và bệnh viện dùng `src/data/campus.js`.
+- `Plan.js` và `route.js` trong `src/indoor` dùng tọa độ mặt bằng của từng tầng và mạng lối đi mẫu. Không gọi API định vị hay ghi dữ liệu máy chủ. Mốc QR, bản nháp và danh sách lưu chỉ tồn tại trong phiên. Xem [cách thử](../../Mobile-App/README.md).

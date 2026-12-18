@@ -1,0 +1,768 @@
+import React, { useEffect, useState } from 'react';
+import {
+  View,
+  Text,
+  ScrollView,
+  FlatList,
+  BackHandler,
+  Platform,
+  TextInput,
+  KeyboardAvoidingView,
+  StatusBar,
+  StyleSheet,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Icon from '../Icon';
+import { floorName } from './venue';
+import { planRoute, floorOf } from './route';
+import { ui, blue, muted, border, Tap, Square, Button, Heading, Sheet, PlaceRow, Entry, Field } from './Kit';
+import { venues, groups, points, blocks, areas, locationOf, buildingOf, search } from './catalog';
+import Home, { SearchBar, Shortcuts } from './Home';
+import Plan from './Plan';
+
+function Find({ app, originMode }) {
+  const { building, site, items, visit, back, category, setFrom, all, origin, dest } = app;
+  const query = app.query,
+    setQuery = app.setQuery;
+  const cat = category,
+    setCat = app.setCategory;
+  const filtered = originMode
+    ? items.filter((p) => p.uid !== dest?.uid)
+    : cat
+      ? items.filter((p) => p.cat === cat)
+      : all;
+  const list = search(filtered, query);
+  const menu = !originMode && !cat && !query.trim();
+  return (
+    <View style={ui.flex}>
+      <Heading back={back}>{originMode ? 'Điểm xuất phát' : cat ? groups[cat][0] : 'Tìm địa điểm'}</Heading>
+      <View style={{ marginHorizontal: 20, marginBottom: 10 }}>
+        <Field query={query} setQuery={setQuery} hint={originMode ? 'Tên mốc gần bạn' : site.hint} />
+      </View>
+      {menu ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
+          <Text style={[ui.meta, { marginTop: 8 }]}>
+            {blocks[building.code]} · {areas[building.code]}
+          </Text>
+          {[...new Set([site.primary, ...app.quick, ...items.map((p) => p.cat)])].map((key) => (
+            <Entry key={key} icon={groups[key][1]} title={groups[key][0]} onPress={() => setCat(key)} />
+          ))}
+        </ScrollView>
+      ) : (
+        <FlatList
+          key={cat || 'all'}
+          data={list}
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={(p) => p.uid}
+          contentContainerStyle={ui.content}
+          ListEmptyComponent={
+            <View style={{ paddingTop: 42, alignItems: 'center', gap: 16 }}>
+              <Icon name="search" color={muted} size={30} />
+              <Text style={ui.label}>Chưa tìm thấy địa điểm</Text>
+              <Button
+                secondary
+                onPress={() => {
+                  setQuery('');
+                  setCat(null);
+                }}
+              >
+                Xóa bộ lọc
+              </Button>
+            </View>
+          }
+          renderItem={({ item }) => (
+            <Entry
+              title={item.name}
+              icon={groups[item.cat][1]}
+              active={originMode && origin?.uid === item.uid}
+              sub={locationOf(item) + (item.area ? ' · ' + item.area : '')}
+              onPress={() => (originMode ? setFrom(item) : visit(item))}
+            />
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+function MapPage({ app }) {
+  const {
+    page,
+    site,
+    building,
+    level,
+    setPanel,
+    back,
+    choose,
+    visit,
+    dest,
+    origin,
+    saved,
+    toggleSaved,
+    route,
+    stepIndex,
+    setStepIndex,
+    begin,
+    swap,
+    go,
+    home,
+    quick,
+  } = app;
+  const moving = page === 'walk',
+    routing = moving || page === 'route',
+    detail = page === 'place';
+  const current = moving ? route.steps[stepIndex] : null;
+  const last = moving && stepIndex === route.steps.length - 1;
+  const visibleLevel = current?.level ?? level;
+  const floor = floorOf(building.code, visibleLevel);
+  const leg = routing ? route.legs.find((x) => x.floor === floor) : null;
+  const selected = dest?.level === visibleLevel && page !== 'map' ? dest : null;
+  const hasSaved = saved.some((p) => p.uid === dest?.uid);
+  const visible = app.items.filter((p) => p.level === visibleLevel);
+  return (
+    <View style={ui.flex}>
+      {moving ? (
+        <View style={[ui.row, { padding: 18, backgroundColor: blue, gap: 14 }]}>
+          <Icon name={current.icon} color="white" size={33} />
+          <View style={ui.flex}>
+            <Text style={[ui.head, { color: 'white' }]}>{current.text}</Text>
+            <Text style={[ui.meta, { color: '#e7f4ff' }]}>
+              {floorName(visibleLevel)} · Bước {stepIndex + 1}/{route.steps.length}
+            </Text>
+          </View>
+        </View>
+      ) : routing ? (
+        <View style={[ui.row, { paddingHorizontal: 10, paddingVertical: 10 }]}>
+          <Square name="arrow-left" label="Quay lại" onPress={back} />
+          <View style={[ui.flex, { gap: 6 }]}>
+            <Tap label="Đổi điểm đi" style={ui.row} onPress={() => setPanel('origin')}>
+              <Icon name="locate" size={18} color={blue} />
+              <Text numberOfLines={1} style={[ui.flex, ui.text]}>
+                {origin.name}
+              </Text>
+            </Tap>
+            <View style={ui.row}>
+              <Icon name="map-pin" color={blue} size={18} />
+              <Text style={[ui.label, ui.flex]} numberOfLines={1}>
+                {dest.name}
+              </Text>
+            </View>
+          </View>
+          <Square name="arrow-up-down" label="Đảo chiều" onPress={swap} />
+        </View>
+      ) : (
+        <View style={[ui.row, { paddingHorizontal: 10, minHeight: 70, gap: 6 }]}>
+          <Square name="arrow-left" label="Quay lại" onPress={back} />
+          <Tap style={ui.flex} onPress={() => setPanel(site.buildings.length > 1 ? 'blocks' : 'sites')}>
+            <Text style={ui.label} numberOfLines={1}>
+              {site.title}
+            </Text>
+            <Text style={ui.meta}>
+              {blocks[building.code]} · {areas[building.code]}
+            </Text>
+          </Tap>
+          <Tap
+            style={[
+              ui.row,
+              { gap: 6, minHeight: 44, borderRadius: 14, paddingHorizontal: 10, backgroundColor: '#eff5ff' },
+            ]}
+            onPress={() => setPanel('levels')}
+          >
+            <Icon name="layers" size={17} color={blue} />
+            <Text style={ui.action}>{floorName(visibleLevel)}</Text>
+            <Icon name="down" color={blue} size={15} />
+          </Tap>
+        </View>
+      )}
+      <Plan
+        key={[building.code, visibleLevel, page, selected?.uid, origin?.uid, stepIndex].join('/')}
+        floor={floor}
+        items={visible}
+        selected={selected}
+        origin={origin?.level === visibleLevel ? origin : null}
+        track={leg?.pts}
+        transfer={leg && route.legs.length > 1 ? leg.lift || leg.pts[0] : null}
+        step={current?.at}
+        onSelect={(p) => (routing ? setPanel('steps') : visit(p))}
+      />
+      <View
+        style={[
+          ui.panel,
+          { borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingHorizontal: 18, paddingTop: 16 },
+        ]}
+      >
+        {page === 'map' ? (
+          <>
+            <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
+            <Shortcuts items={[site.primary, ...quick].slice(0, 4)} choose={choose} />
+          </>
+        ) : detail ? (
+          <>
+            <View style={ui.row}>
+              <View style={ui.flex}>
+                <Text style={ui.title}>{dest.name}</Text>
+                <Text style={ui.meta}>
+                  {[locationOf(dest), dest.area || groups[dest.cat][0]].join(' · ')}
+                </Text>
+              </View>
+              <Square
+                name="bookmark"
+                label={hasSaved ? 'Bỏ lưu' : 'Lưu địa điểm'}
+                color={blue}
+                filled={hasSaved}
+                onPress={() => toggleSaved(dest)}
+              />
+              <Square
+                name="map"
+                label="Xem toàn bộ tầng"
+                style={{ backgroundColor: '#f0f4f8' }}
+                onPress={app.viewMap}
+              />
+            </View>
+            <Button icon="navigation" onPress={begin}>
+              Chỉ đường
+            </Button>
+          </>
+        ) : moving ? (
+          <>
+            <View style={ui.between}>
+              <Text style={[ui.label, ui.flex]}>{dest.name}</Text>
+              <Tap onPress={() => setPanel('steps')}>
+                <Text style={ui.action}>Các bước</Text>
+              </Tap>
+            </View>
+            <View style={ui.row}>
+              <Button secondary onPress={back}>
+                Dừng
+              </Button>
+              <Button style={ui.flex} onPress={last ? home : () => setStepIndex(stepIndex + 1)}>
+                {last ? 'Hoàn tất' : 'Bước tiếp'}
+              </Button>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={ui.between}>
+              <Text style={ui.title}>
+                {route.minutes} phút · {route.meters} m
+              </Text>
+              <Tap onPress={() => setPanel('steps')} style={ui.row}>
+                <Text style={ui.action}>{route.steps.length} bước</Text>
+                <Icon name="chevron-right" color={blue} size={17} />
+              </Tap>
+            </View>
+            {route.legs.length > 1 && (
+              <View style={ui.row}>
+                {route.legs.map((l) => (
+                  <Button
+                    key={l.floor.id}
+                    secondary={l.floor !== floor}
+                    style={[ui.flex, { minHeight: 42 }]}
+                    onPress={() => app.setLevel(l.floor.level)}
+                  >
+                    {floorName(l.floor.level)}
+                  </Button>
+                ))}
+              </View>
+            )}
+            <Button
+              icon="navigation"
+              onPress={() => {
+                setStepIndex(0);
+                go('walk');
+              }}
+            >
+              Mô phỏng đi bộ
+            </Button>
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Manager({ app }) {
+  const [name, setName] = useState('');
+  const [building, setBuilding] = useState('');
+  const [kind, setKind] = useState(venues[1]);
+  const [floors, setFloors] = useState('1');
+  const create = app.page === 'create';
+  const count = Number(floors);
+  const valid = !!name.trim() && !!building.trim() && Number.isInteger(count) && count > 0 && count <= 99;
+  const save = () => {
+    if (valid) {
+      app.setDrafts([{ name: name.trim(), building: building.trim(), kind, floors: count }, ...app.drafts]);
+      app.go('manage');
+    }
+  };
+  return (
+    <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Heading back={app.back}>{create ? 'Tạo địa điểm' : 'Quản lý địa điểm'}</Heading>
+      <ScrollView
+        contentContainerStyle={[ui.content, { gap: 16, paddingTop: 10 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {create ? (
+          <>
+            <Text style={ui.label}>Tên địa điểm</Text>
+            <TextInput
+              style={[ui.field, ui.text]}
+              placeholder="Ví dụ: Đại học IUH"
+              placeholderTextColor={muted}
+              value={name}
+              onChangeText={setName}
+              maxLength={80}
+            />
+            <Text style={ui.label}>Loại hình</Text>
+            <View style={{ gap: 8 }}>
+              {venues.map((v) => (
+                <Tap
+                  key={v.key}
+                  selected={v === kind}
+                  onPress={() => setKind(v)}
+                  style={[ui.row, ui.field, { backgroundColor: kind === v ? '#eaf3ff' : '#f5f7fa' }]}
+                >
+                  <Icon name={v.icon} color={kind === v ? blue : muted} />
+                  <Text style={[ui.text, ui.flex]}>{v.kind}</Text>
+                  {kind === v && <Icon name="check" color={blue} />}
+                </Tap>
+              ))}
+            </View>
+            <Text style={ui.label}>Tòa nhà</Text>
+            <TextInput
+              style={[ui.field, ui.text]}
+              value={building}
+              onChangeText={setBuilding}
+              maxLength={50}
+              placeholder="Ví dụ: Nhà E"
+              placeholderTextColor={muted}
+            />
+            <Text style={ui.label}>Số tầng</Text>
+            <TextInput
+              style={[ui.field, ui.text]}
+              keyboardType="number-pad"
+              maxLength={2}
+              value={floors}
+              onChangeText={(t) => setFloors(t.replace(/\D/g, ''))}
+            />
+            <Button disabled={!valid} onPress={save}>
+              Lưu bản nháp
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button icon="plus" onPress={() => app.go('create')}>
+              Tạo địa điểm
+            </Button>
+            {app.drafts.map((d, i) => (
+              <View key={i} style={[ui.row, ui.line, { paddingBottom: 14 }]}>
+                <Icon name={d.kind.icon} color={blue} />
+                <View style={ui.flex}>
+                  <Text style={ui.label}>{d.name}</Text>
+                  <Text style={ui.meta}>
+                    {d.kind.kind} · {d.building} · {d.floors} tầng
+                  </Text>
+                </View>
+                <Text style={ui.meta}>Bản nháp</Text>
+              </View>
+            ))}
+            <Text style={ui.meta}>
+              {app.drafts.length ? 'Bản nháp chỉ lưu trong lần dùng thử này.' : 'Chưa có bản nháp.'}
+            </Text>
+          </>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Options({ app }) {
+  const { panel, site, building, level, setPanel, change, items, dest, route, setFrom, go } = app;
+  const titles = {
+    sites: 'Đổi địa điểm',
+    blocks: 'Chọn nhà ga',
+    levels: 'Chọn tầng',
+    origin: 'Điểm xuất phát',
+    qr: 'Định vị bằng mã QR',
+    steps: 'Các bước',
+    missing: 'Chưa có lối đi phù hợp',
+  };
+  const close = () => setPanel(null);
+  const candidates = items.filter((p) => p.uid !== dest?.uid);
+  const rank = (p) =>
+    Math.abs(p.level - level) * 20 +
+    (['entrance', 'security', 'information', 'reception', 'checkin', 'elevator', 'coffee', 'gate'].indexOf(
+      p.type,
+    ) + 1 || 12);
+  const sorted = candidates.sort((a, b) => rank(a) - rank(b));
+  const picks = [];
+  if (panel === 'origin' || panel === 'qr')
+    for (const p of sorted) {
+      if (picks.some((q) => q.type === p.type)) continue;
+      if (dest && !planRoute(p, dest)) continue;
+      picks.push(p);
+      if (picks.length === 3) break;
+    }
+  const chooseStart = () => {
+    app.setCategory(null);
+    close();
+    go('from');
+  };
+  return (
+    <Sheet title={titles[panel]} onClose={close}>
+      {panel === 'sites' &&
+        venues.map((v, i) => (
+          <Entry
+            key={v.key}
+            active={v === site}
+            title={v.title}
+            sub={v.kind}
+            tone={i}
+            icon={v.icon}
+            onPress={() => change(v, v === site ? building.code : v.buildings[0])}
+          />
+        ))}
+      {panel === 'blocks' &&
+        site.buildings.map((code) => (
+          <Entry
+            key={code}
+            title={blocks[code]}
+            sub={areas[code]}
+            active={code === building.code}
+            icon="building"
+            onPress={() => change(site, code)}
+          />
+        ))}
+      {panel === 'blocks' && (
+        <Button style={{ marginTop: 16 }} secondary onPress={() => setPanel('sites')}>
+          Đổi địa điểm
+        </Button>
+      )}
+      {panel === 'levels' &&
+        building.floors.map((f) => (
+          <Entry
+            key={f.id}
+            title={floorName(f.level)}
+            sub={f.name.split('·')[1]?.trim()}
+            active={level === f.level}
+            icon="layers"
+            onPress={() => {
+              app.setLevel(f.level);
+              app.viewMap();
+            }}
+          />
+        ))}
+      {panel === 'qr' && picks.length > 0 && (
+        <View style={{ gap: 14, paddingTop: 8 }}>
+          <View style={{ alignSelf: 'center', backgroundColor: '#edf5ff', borderRadius: 22, padding: 20 }}>
+            <Icon name="qr" size={70} color={blue} stroke={1.5} />
+          </View>
+          <Text style={[ui.meta, { textAlign: 'center' }]}>
+            Mô phỏng tại {picks[0].name} · {locationOf(picks[0])}
+          </Text>
+          <Button onPress={() => setFrom(picks[0])}>Quét thử</Button>
+          <Button secondary onPress={chooseStart}>
+            Chọn mốc khác
+          </Button>
+        </View>
+      )}
+      {panel === 'origin' && (
+        <>
+          {picks.map((p) => (
+            <PlaceRow key={p.uid} point={p} onPress={() => setFrom(p)} />
+          ))}
+          <Entry title="Tìm mốc khác" icon="search" onPress={chooseStart} />
+          <Button icon="qr" secondary style={{ marginTop: 14 }} onPress={() => setPanel('qr')}>
+            Quét mã QR
+          </Button>
+        </>
+      )}
+      {(panel === 'missing' || (panel === 'qr' && !picks.length)) && (
+        <View style={{ gap: 16 }}>
+          <Text style={ui.text}>Thử chọn một mốc khác trên cùng tầng với điểm đến.</Text>
+          <Button onPress={chooseStart}>Chọn lại điểm đi</Button>
+        </View>
+      )}
+      {panel === 'steps' &&
+        route.steps.map((s, i) => (
+          <Entry
+            key={i}
+            title={s.text}
+            icon={s.icon}
+            sub={floorName(s.level) + (i && s.m ? ' · ' + s.m + ' m' : '')}
+            active={app.page === 'walk' && i === app.stepIndex}
+            onPress={() => {
+              app.setStepIndex(i);
+              close();
+              go('walk');
+            }}
+          />
+        ))}
+    </Sheet>
+  );
+}
+
+const tabs = [
+  ['home', 'compass', 'Khám phá'],
+  ['map', 'map', 'Bản đồ'],
+  ['saved', 'bookmark', 'Đã lưu'],
+  ['manage', 'building', 'Quản lý'],
+];
+export default function Explorer() {
+  const safe = useSafeAreaInsets();
+  const [query, setQuery] = useState('');
+  const [site, setSite] = useState(venues[0]),
+    [code, setCode] = useState('T1'),
+    [level, setLevel] = useState(1);
+  const [page, go] = useState('home'),
+    [panel, setPanel] = useState(null),
+    [category, setCategory] = useState(null);
+  const [dest, setDest] = useState(null),
+    [origin, setOrigin] = useState(null),
+    [route, setRoute] = useState(null),
+    [stepIndex, setStepIndex] = useState(0);
+  const [saved, setSaved] = useState([]),
+    [drafts, setDrafts] = useState([]);
+  const [previous, setPrevious] = useState('home'),
+    [beforeSearch, setBeforeSearch] = useState('home'),
+    [beforeFrom, setBeforeFrom] = useState('home');
+  const building = buildingOf(code);
+  const all = points.filter((p) => site.buildings.includes(p.building));
+  const items = all.filter((p) => p.building === code);
+  const quick = [...new Set([...site.quick, ...items.map((p) => p.cat)])]
+    .filter((key) => key !== site.primary && items.some((p) => p.cat === key))
+    .slice(0, 4);
+  function home() {
+    setDest(null);
+    setPanel(null);
+    setRoute(null);
+    go('home');
+  }
+  function change(next, c) {
+    setSite(next);
+    setCode(c);
+    setLevel(buildingOf(c).defaultLevel);
+    setOrigin(null);
+    home();
+  }
+  function viewMap() {
+    setPanel(null);
+    setDest(null);
+    setRoute(null);
+    go('map');
+  }
+  function visit(p) {
+    if (p.uid === origin?.uid) setOrigin(null);
+    if (page !== 'place') setPrevious(page);
+    if (p.building !== code) {
+      setOrigin(null);
+      setSite(venues.find((v) => v.buildings.includes(p.building)));
+      setCode(p.building);
+    }
+    setLevel(p.level);
+    setDest(p);
+    go('place');
+  }
+  function choose(key = null) {
+    setQuery('');
+    setCategory(key);
+    setBeforeSearch(page);
+    go('find');
+  }
+  function plan(from, to) {
+    const result = planRoute(from, to);
+    if (!result) {
+      setPanel('missing');
+      return;
+    }
+    setPanel(null);
+    setOrigin(from);
+    setDest(to);
+    setLevel(from.level);
+    setRoute(result);
+    setStepIndex(0);
+    go('route');
+  }
+  function setFrom(p) {
+    if (dest) {
+      plan(p, dest);
+      return;
+    }
+    setOrigin(p);
+    setLevel(p.level);
+    viewMap();
+  }
+  function back() {
+    if (panel) {
+      setPanel(null);
+      return;
+    }
+    if (page === 'walk') {
+      setLevel(origin.level);
+      go('route');
+      return;
+    }
+    if (page === 'route') {
+      setLevel(dest.level);
+      setRoute(null);
+      go('place');
+      return;
+    }
+    if (page === 'place') {
+      setDest(null);
+      go(previous);
+      return;
+    }
+    if (page === 'from') {
+      go(beforeFrom);
+      return;
+    }
+    if (page === 'find') {
+      go(beforeSearch);
+      return;
+    }
+    if (page === 'create') {
+      go('manage');
+      return;
+    }
+    home();
+  }
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (page === 'home' && !panel) return false;
+      back();
+      return true;
+    });
+    return () => listener.remove();
+  });
+  const app = {
+    query,
+    setQuery,
+    site,
+    building,
+    level,
+    setLevel,
+    items,
+    all,
+    quick,
+    page,
+    panel,
+    setPanel,
+    category,
+    setCategory,
+    choose,
+    visit,
+    back,
+    home,
+    change,
+    viewMap,
+    go: (next) => {
+      if (next === 'from') {
+        setQuery('');
+        setBeforeFrom(page);
+      }
+      go(next);
+    },
+    saved,
+    toggleSaved: (p) =>
+      setSaved((old) =>
+        old.some((q) => p.uid === q.uid) ? old.filter((q) => q.uid !== p.uid) : [p, ...old],
+      ),
+    drafts,
+    setDrafts,
+    origin,
+    dest,
+    route,
+    stepIndex,
+    setStepIndex,
+    setFrom,
+    begin: () => (origin && origin.uid !== dest.uid ? plan(origin, dest) : setPanel('origin')),
+    swap: () => plan(dest, origin),
+  };
+  return (
+    <View style={[ui.flex, { backgroundColor: '#e5ecf3' }]}>
+      <StatusBar barStyle="dark-content" />
+      <View
+        style={[
+          ui.flex,
+          {
+            width: '100%',
+            alignSelf: 'center',
+            maxWidth: 580,
+            backgroundColor: '#fff',
+            paddingTop: page === 'home' ? 0 : safe.top,
+            paddingBottom: safe.bottom,
+          },
+        ]}
+      >
+        {page === 'home' ? (
+          <Home app={app} />
+        ) : page === 'find' || page === 'from' ? (
+          <Find app={app} originMode={page === 'from'} />
+        ) : page === 'saved' ? (
+          <>
+            <Heading back={home}>Đã lưu</Heading>
+            <ScrollView contentContainerStyle={ui.content}>
+              {saved.length ? (
+                saved.map((p) => <PlaceRow key={p.uid} point={p} onPress={() => visit(p)} />)
+              ) : (
+                <View style={{ alignItems: 'center', gap: 14, marginTop: 68 }}>
+                  <Icon name="bookmark" size={40} color={blue} />
+                  <Text style={ui.head}>Chưa có điểm đã lưu</Text>
+                  <Text style={[ui.meta, { textAlign: 'center' }]}>
+                    Chạm biểu tượng lưu khi xem một địa điểm.
+                  </Text>
+                  <Button secondary onPress={() => choose()}>
+                    Tìm địa điểm
+                  </Button>
+                </View>
+              )}
+            </ScrollView>
+          </>
+        ) : page === 'manage' || page === 'create' ? (
+          <Manager key={page} app={app} />
+        ) : (
+          <MapPage app={app} />
+        )}
+        {tabs.some((t) => t[0] === page) && (
+          <View
+            style={{
+              flexDirection: 'row',
+              paddingVertical: 7,
+              borderTopColor: border,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              backgroundColor: 'white',
+            }}
+          >
+            {tabs.map(([key, icon, title]) => (
+              <Tap
+                key={key}
+                selected={page === key}
+                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 51 }}
+                onPress={() => (key === 'home' ? home() : key === 'map' ? viewMap() : go(key))}
+              >
+                <Icon
+                  name={icon}
+                  color={key === page ? blue : muted}
+                  size={23}
+                  stroke={key === page ? 2.25 : 1.8}
+                />
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: key === page ? '700' : '500',
+                    color: key === page ? blue : muted,
+                  }}
+                >
+                  {title}
+                </Text>
+              </Tap>
+            ))}
+          </View>
+        )}
+        {!!panel && <Options app={app} />}
+      </View>
+    </View>
+  );
+}

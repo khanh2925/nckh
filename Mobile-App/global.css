@@ -1,0 +1,20 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@import 'heroui-native/styles';
+
+@source './App.js';
+@source './src';
+
+/* Màu theo bộ luật thiết kế: một màu nhấn #155DFC, nền xám nhạt, chữ gần đen. */
+@layer theme {
+  :root {
+    @variant light {
+      --background: oklch(0.9612 0.0017 286.38);   /* #F2F2F4 */
+      --foreground: oklch(0.2178 0 0);              /* #1d1d1f */
+      --muted: oklch(0.5299 0.0057 286.27);         /* #6e6e73 */
+      --accent: oklch(0.546 0.245 262.881);         /* #155DFC */
+      --accent-foreground: oklch(1 0 0);
+      --focus: oklch(0.546 0.245 262.881);
+    }
+  }
+}
