@@ -39,6 +39,7 @@ import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 import { ArrowsDownUpIcon } from 'phosphor-react-native/src/icons/ArrowsDownUp';
 import { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
+import { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
 import { ArrowUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowUpLeft';
 import { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
 import { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
@@ -96,6 +97,7 @@ const glyphs = {
   'arrow-left': ArrowLeftIcon,
   'arrow-up-down': ArrowsDownUpIcon,
   'arrow-up': ArrowUpIcon,
+  'arrow-down': ArrowDownIcon,
   'arrow-up-left': ArrowUpLeftIcon,
   'arrow-up-right': ArrowUpRightIcon,
   'corner-up-left': ArrowBendUpLeftIcon,

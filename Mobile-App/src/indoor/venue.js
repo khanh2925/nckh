@@ -2,7 +2,9 @@
 // đọc từ file sinh sẵn (scripts/build-map-data.py). Chưa gọi backend.
 import airport from '../data/plans';
 import campus from '../data/campus';
-const PLANS = [...airport, ...campus];
+import iuh, { IUH_BUILDINGS } from '../data/iuh';
+// Nhà E cũ trong campus.js đã thay bằng 12 toà IUH (scripts/build-iuh-data.py).
+const PLANS = [...airport, ...campus.filter((f) => f.building !== 'E'), ...iuh];
 
 export const VENUE_NAME = 'Sân bay Quốc tế Tân Sơn Nhất';
 export const JOURNEY = 'Đi chuyến bay nội địa';
@@ -11,10 +13,10 @@ const BUILDING_NAMES = {
   T1: 'Ga Nội địa T1',
   T2: 'Ga Quốc tế T2',
   T3: 'Ga Nội địa T3',
-  E: 'Nhà E',
   A: 'Khu A',
+  ...Object.fromEntries(IUH_BUILDINGS.map((b) => [b.code, b.name])),
 };
-const DEFAULT_LEVEL = { T1: 1, T2: 2, T3: 3, E: 1, A: 1 };
+const DEFAULT_LEVEL = { T1: 1, T2: 2, T3: 3, A: 1 };
 
 export const floorLabel = (level) => (level === 0 ? 'T' : String(level));
 export const floorName = (level) => (level === 0 ? 'Tầng trệt' : `Tầng ${level}`);
@@ -23,7 +25,7 @@ export const floorName = (level) => (level === 0 ? 'Tầng trệt' : `Tầng ${l
 export const BUILDINGS = Object.keys(BUILDING_NAMES).map((code) => ({
   code,
   name: BUILDING_NAMES[code],
-  defaultLevel: DEFAULT_LEVEL[code],
+  defaultLevel: DEFAULT_LEVEL[code] ?? 1,
   floors: PLANS.filter((f) => f.building === code).sort((a, b) => b.level - a.level),
 }));
 

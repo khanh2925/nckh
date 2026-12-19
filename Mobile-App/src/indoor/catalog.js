@@ -1,4 +1,5 @@
 import { BUILDINGS, categoryOf, isGatePlate, floorName, TYPE_NAME } from './venue';
+import { IUH_BUILDINGS, IUH_GROUND } from '../data/iuh';
 
 export const venues = [
   {
@@ -7,6 +8,7 @@ export const venues = [
     kind: 'Sân bay',
     icon: 'plane',
     buildings: ['T1', 'T2', 'T3'],
+    unit: 'nhà ga',
     // Toạ độ tâm từng toà nhà (WGS84), tính từ geo của mặt bằng.
     spots: { T1: [10.81383, 106.66215], T2: [10.81667, 106.66352], T3: [10.81142, 106.65385] },
     primary: 'gate',
@@ -18,8 +20,12 @@ export const venues = [
     title: 'Đại học IUH',
     kind: 'Trường học',
     icon: 'school',
-    buildings: ['E'],
-    spots: { E: [10.82215, 106.68685] },
+    // Đường bao toà lấy từ OpenStreetMap; tầng và phòng là dữ liệu mẫu.
+    buildings: IUH_BUILDINGS.map((b) => b.code),
+    unit: 'toà nhà',
+    // Nền khuôn viên vẽ riêng (ranh giới trường, đường quanh trường) thay nền phố OSM.
+    ground: IUH_GROUND,
+    spots: Object.fromEntries(IUH_BUILDINGS.map((b) => [b.code, b.spot])),
     primary: 'classroom',
     quick: ['library', 'lab', 'office', 'restroom'],
     hint: 'Tìm phòng, thư viện',
@@ -30,6 +36,7 @@ export const venues = [
     kind: 'Bệnh viện',
     icon: 'hospital',
     buildings: ['A'],
+    unit: 'khu',
     // Bệnh viện mẫu, toạ độ chỉ để thử.
     spots: { A: [10.79085, 106.67725] },
     primary: 'clinic',
@@ -37,8 +44,20 @@ export const venues = [
     hint: 'Tìm khoa, dịch vụ',
   },
 ];
-export const blocks = { T1: 'Ga T1', T2: 'Ga T2', T3: 'Ga T3', E: 'Nhà E', A: 'Khu A' };
-export const areas = { T1: 'Nội địa', T2: 'Quốc tế', T3: 'Nội địa', E: 'Giảng đường', A: 'Khám ngoại trú' };
+export const blocks = {
+  T1: 'Ga T1',
+  T2: 'Ga T2',
+  T3: 'Ga T3',
+  A: 'Khu A',
+  ...Object.fromEntries(IUH_BUILDINGS.map((b) => [b.code, b.name])),
+};
+export const areas = {
+  T1: 'Nội địa',
+  T2: 'Quốc tế',
+  T3: 'Nội địa',
+  A: 'Khám ngoại trú',
+  ...Object.fromEntries(IUH_BUILDINGS.map((b) => [b.code, b.area])),
+};
 export const groups = {
   gate: ['Cửa ra máy bay', 'plane-takeoff', 'Cửa ra'],
   procedure: ['Thủ tục', 'ticket'],

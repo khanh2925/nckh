@@ -10,13 +10,15 @@ import {
   ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { G, Path } from 'react-native-svg';
 import * as Location from 'expo-location';
 import Icon from './Icon';
 import { venuePhotos } from './scenes';
 import { venueColors, surface, selected } from './palette';
 import TileLayer from '../map/TileLayer';
 import { ui, Tap, Square, brand, ink, muted } from './Kit';
-import { venues, blocks } from './catalog';
+import { venues, blocks, buildingOf } from './catalog';
+import { pathPoints } from './Stack3D';
 
 // Màn mở đầu: bản đồ phố có ghim các địa điểm đã dựng bản đồ trong nhà.
 // Cấp quyền vị trí thì bản đồ tự bay tới toà nhà gần nhất.
@@ -33,6 +35,25 @@ const pinch = (t) => (t.length === 2 ? Math.hypot(t[1].pageX - t[0].pageX, t[1].
 
 // Mỗi toà nhà của mỗi địa điểm là một điểm có toạ độ.
 export const SPOTS = venues.flatMap((v) => v.buildings.map((code) => ({ v, code, at: v.spots[code] })));
+
+// Hình dáng thật của từng toà (đường bao ở tầng mặc định), để nhìn gần thấy toà là một khối màu như bản đồ của VietJet.
+// Chọn tầng có đường bao gọn (ít mảnh) mà rộng nhất, vì vài tầng vẽ tường ngoài thành nhiều đoạn.
+const area = (ds) => {
+  const pts = [];
+  ds.forEach((d) => pathPoints(d, pts));
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]);
+  return pts.length ? (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) : 0;
+};
+const FOOTPRINTS = SPOTS.map((s) => {
+  const b = buildingOf(s.code);
+  const best = (b?.floors || [])
+    .filter((f) => f.geo)
+    .map((f) => ({ f, d: f.shapes.filter((sh) => sh[1] === 2).map((sh) => sh[2]) }))
+    .filter((x) => x.d.length > 0 && x.d.length <= 12)
+    .sort((x, y) => area(y.d) - area(x.d))[0];
+  return best ? { ...s, geo: best.f.geo, d: best.d } : null;
+}).filter(Boolean);
 
 /** @param {number[]} from @param {number[]} to */
 function meters([a, b], [c, d]) {
@@ -159,16 +180,36 @@ export default function World({ app }) {
   );
   const sx = (p) => (p[0] - v.cx) * v.S + W / 2,
     sy = (p) => -(p[1] - v.cy) * v.S + H / 2;
-  // Xa thì một ghim cho mỗi địa điểm; gần (thấy từng toà) thì mỗi toà một ghim.
+  // Xa thì một ghim cho mỗi địa điểm. Gần thì toà vẽ thành khối màu; các toà còn đủ chỗ thì mỗi toà một ghim,
+  // các toà sát nhau (như khuôn viên trường) thì một ghim cho cả địa điểm và tên toà ghi nhỏ trên khối.
   const close = v.S > 0.25;
+  const tags = [];
   const pins = close
-    ? SPOTS.map((s) => ({
-        key: s.v.key + s.code,
-        v: s.v,
-        code: s.code,
-        p: merc(s.at),
-        label: s.v.buildings.length > 1 ? blocks[s.code] : s.v.title,
-      }))
+    ? venues.flatMap((x) => {
+        const bs = x.buildings.map((code) => ({
+          key: x.key + code,
+          v: x,
+          code,
+          p: merc(x.spots[code]),
+          label: x.buildings.length > 1 ? blocks[code] : x.title,
+        }));
+        const pts = bs.map((b) => [sx(b.p), sy(b.p)]);
+        const crowded = pts.some((p, i) =>
+          pts.some((q, j) => j > i && Math.abs(p[0] - q[0]) < 130 && Math.abs(p[1] - q[1]) < 48),
+        );
+        if (!crowded) return bs;
+        const one = { key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title };
+        const taken = [{ a: sx(one.p) + 50, b: sy(one.p), w: 150 }];
+        for (const b of bs) {
+          const a = sx(b.p),
+            y = sy(b.p),
+            w = b.label.length * 7.4 + 20;
+          if (taken.some((t) => Math.abs(t.a - a) < (t.w + w) / 2 + 2 && Math.abs(t.b - y) < 26)) continue;
+          taken.push({ a, b: y, w });
+          tags.push({ ...b, a, y });
+        }
+        return [one];
+      })
     : venues.map((x) => ({ key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title }));
   const enter = (x, code) => app.enter(x, code);
   const mine = me && merc(me);
@@ -190,8 +231,46 @@ export default function World({ app }) {
           base={Infinity}
           W={W}
           H={H}
-          wash={0.38}
+          wash={v.S > 0.1 ? 0.72 : 0.38}
         />
+        {v.S > 0.04 && (
+          <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+            {FOOTPRINTS.map((f) => {
+              const [g0, g1, ux, ds, a0, a1] = f.geo;
+              const tx = (g0 - a0 * ux - v.cx) * v.S + W / 2,
+                ty = -(g1 + a1 * ux * ds - v.cy) * v.S + H / 2;
+              return (
+                <G key={f.v.key + f.code} transform={`translate(${tx} ${ty}) scale(${ux * v.S} ${ux * ds * v.S})`}>
+                  {f.d.map((d, i) => (
+                    <Path
+                      key={i}
+                      d={d}
+                      fill={brand}
+                      fillOpacity={0.78}
+                      stroke="#fff"
+                      strokeWidth={1.5}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  ))}
+                </G>
+              );
+            })}
+          </Svg>
+        )}
+        {tags.map((t) =>
+          t.a < 40 || t.a > W - 40 || t.y < 20 || t.y > H - 20 ? null : (
+            <Tap
+              key={'t' + t.key}
+              label={t.label}
+              onPress={() => enter(t.v, t.code)}
+              style={[styles.tag, { left: t.a - 45, top: t.y - 15 }]}
+            >
+              <Text style={styles.tagText} numberOfLines={1}>
+                {t.label}
+              </Text>
+            </Tap>
+          ),
+        )}
         {mine && (
           <View pointerEvents="none" style={[styles.me, { left: sx(mine) - 11, top: sy(mine) - 11 }]}>
             <View style={styles.meDot} />
@@ -296,7 +375,7 @@ export default function World({ app }) {
                     {row.v.kind},{' '}
                     {first || row.v.buildings.length === 1
                       ? blocks[row.code]
-                      : row.v.buildings.length + ' nhà ga'}
+                      : row.v.buildings.length + ' ' + row.v.unit}
                   </Text>
                 </View>
                 {row.d != null && (
@@ -353,6 +432,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinLabel: { paddingRight: 9, maxWidth: 150 },
+  tag: { position: 'absolute', width: 90, height: 30, alignItems: 'center', justifyContent: 'center' },
+  tagText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#fff',
+    lineHeight: 22,
+    paddingHorizontal: 8,
+    borderRadius: 11,
+    overflow: 'hidden',
+    backgroundColor: '#00463FD9',
+  },
   pinText: { fontSize: 14, fontWeight: '700', color: ink },
   me: {
     position: 'absolute',

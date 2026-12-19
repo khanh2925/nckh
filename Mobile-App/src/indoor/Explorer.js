@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { surface, selected as activeSurface, venueColors } from './palette';
 import { floorName } from './venue';
+import Stack3D from './Stack3D';
 import { planRoute, floorOf } from './route';
 import { ui, brand, muted, border, Tap, Square, Button, Heading, Sheet, PlaceRow, Entry, Field } from './Kit';
 import { venues, groups, points, blocks, areas, locationOf, buildingOf, search } from './catalog';
@@ -116,12 +117,32 @@ function MapPage({ app }) {
     detail = page === 'place';
   const current = moving ? route.steps[stepIndex] : null;
   const last = moving && stepIndex === route.steps.length - 1;
+  // Bước đi thang, và bước đầu tiên sau khi ra khỏi thang ở tầng mới.
+  const transfer = current?.transfer;
+  const arrived = moving && stepIndex > 0 ? route.steps[stepIndex - 1].transfer : null;
   const visibleLevel = current?.level ?? level;
   const floor = floorOf(building.code, visibleLevel);
   const leg = routing ? route.legs.find((x) => x.floor === floor) : null;
   const selected = dest?.level === visibleLevel && page !== 'map' ? dest : null;
   const hasSaved = saved.some((p) => p.uid === dest?.uid);
   const visible = app.items.filter((p) => p.level === visibleLevel);
+  // Các toà khác cùng địa điểm, vẽ mờ quanh toà đang xem khi thu nhỏ bản đồ (chỉ ở trang bản đồ, không khi chỉ đường).
+  const neighbors = useMemo(
+    () =>
+      page === 'map'
+        ? site.buildings
+            .filter((c) => c !== building.code)
+            .map((c) => {
+              const b = buildingOf(c);
+              return { code: c, name: blocks[c], floor: b.floors.find((f) => f.level === b.defaultLevel) || b.floors[0] };
+            })
+        : null,
+    [page, site, building.code],
+  );
+  // Xem các tầng xếp chồng (3D), chỉ có ở toà nhiều tầng, không dùng khi đang đi bộ.
+  const [stack, setStack] = useState(false);
+  const canStack = building.floors.length > 1 && (page === 'map' || page === 'route');
+  const show3D = stack && canStack;
   return (
     <View style={ui.flex}>
       {moving ? (
@@ -183,17 +204,52 @@ function MapPage({ app }) {
           </Tap>
         </View>
       )}
-      <Plan
-        key={[building.code, visibleLevel, page, selected?.uid, origin?.uid, stepIndex].join('/')}
-        floor={floor}
-        items={visible}
-        selected={selected}
-        origin={origin?.level === visibleLevel ? origin : null}
-        track={leg?.pts}
-        transfer={leg && route.legs.length > 1 ? leg.lift || leg.pts[0] : null}
-        step={current?.at}
-        onSelect={(p) => (routing ? setPanel('steps') : visit(p))}
-      />
+      <View style={ui.flex}>
+        {show3D ? (
+          <Stack3D
+            building={building}
+            level={visibleLevel}
+            route={page === 'route' ? route : null}
+            onPick={(lv) => {
+              app.setLevel(lv);
+              setStack(false);
+            }}
+          />
+        ) : (
+        <Plan
+          key={[building.code, visibleLevel, page, selected?.uid, origin?.uid, stepIndex].join('/')}
+          floor={floor}
+          items={visible}
+          selected={selected}
+          origin={origin?.level === visibleLevel ? origin : null}
+          track={leg?.pts}
+          transfer={leg && route.legs.length > 1 ? leg.lift || leg.pts[0] : null}
+          step={current?.at}
+          onSelect={(p) => (routing ? setPanel('steps') : visit(p))}
+          neighbors={neighbors}
+          title={blocks[building.code]}
+          ground={site.ground}
+          onBuilding={(c) => app.change(site, c)}
+        />
+        )}
+        {canStack && (
+          <Tap
+            label={show3D ? 'Xem mặt bằng' : 'Xem các tầng 3D'}
+            onPress={() => setStack(!show3D)}
+            style={[styles.view3d, show3D && { backgroundColor: brand }]}
+          >
+            <Text style={[styles.view3dText, show3D && { color: 'white' }]}>{show3D ? '2D' : '3D'}</Text>
+          </Tap>
+        )}
+        {moving && route.legs.length > 1 && (
+          <View pointerEvents="none" style={[styles.floorTag, arrived && styles.floorTagNew]}>
+            <Icon name="layers" size={17} color={arrived ? 'white' : brand} />
+            <Text style={[ui.action, arrived && { color: 'white' }]}>
+              {arrived ? `Đã tới ${floorName(visibleLevel)}` : floorName(visibleLevel)}
+            </Text>
+          </View>
+        )}
+      </View>
       <View
         style={[
           ui.panel,
@@ -203,7 +259,7 @@ function MapPage({ app }) {
         {page === 'map' ? (
           <>
             <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
-            <Shortcuts items={[site.primary, ...quick].slice(0, 4)} choose={choose} />
+            <Shortcuts items={[site.primary, ...quick].slice(0, 4)} choose={choose} legend />
           </>
         ) : detail ? (
           <>
@@ -229,6 +285,27 @@ function MapPage({ app }) {
             <Button icon="navigation" onPress={begin}>
               Chỉ đường
             </Button>
+          </>
+        ) : moving && transfer ? (
+          <>
+            <View style={[ui.row, { gap: 10 }]}>
+              <FloorBox level={transfer.from} />
+              <Icon name={transfer.to > transfer.from ? 'arrow-up' : 'arrow-down'} size={22} color={brand} />
+              <FloorBox level={transfer.to} active />
+              <Text style={[ui.label, ui.flex, { marginLeft: 4 }]} numberOfLines={2}>
+                {transfer.lift
+                  ? `Bấm ${transfer.to === 0 ? 'T' : transfer.to} trong thang`
+                  : `${transfer.to > transfer.from ? 'Lên' : 'Xuống'} ${Math.abs(transfer.to - transfer.from)} tầng`}
+              </Text>
+            </View>
+            <View style={ui.row}>
+              <Button secondary onPress={back}>
+                Dừng
+              </Button>
+              <Button style={ui.flex} onPress={() => setStepIndex(stepIndex + 1)}>
+                Đã tới {floorName(transfer.to)}
+              </Button>
+            </View>
           </>
         ) : moving ? (
           <>
@@ -385,7 +462,7 @@ function Manager({ app }) {
                   <Text style={ui.label}>{v.title}</Text>
                   <Text style={ui.meta}>
                     {v.kind},{' '}
-                    {v.buildings.length > 1 ? v.buildings.length + ' nhà ga' : blocks[v.buildings[0]]}
+                    {v.buildings.length > 1 ? v.buildings.length + ' ' + v.unit : blocks[v.buildings[0]]}
                   </Text>
                 </View>
                 <Icon name="chevron-right" color={muted} size={20} />
@@ -415,7 +492,7 @@ function Options({ app }) {
   const { panel, site, building, level, setPanel, change, items, dest, route, setFrom, go } = app;
   const titles = {
     sites: 'Đổi địa điểm',
-    blocks: 'Chọn nhà ga',
+    blocks: 'Chọn ' + site.unit,
     levels: 'Chọn tầng',
     origin: 'Điểm xuất phát',
     qr: 'Định vị bằng mã QR',
@@ -847,3 +924,63 @@ export default function Explorer() {
     </View>
   );
 }
+
+// Ô số tầng lớn trên thẻ đổi tầng: tầng đang đứng xám, tầng sắp tới xanh ngọc.
+function FloorBox({ level, active = false }) {
+  return (
+    <View style={[styles.floorBox, active && { backgroundColor: brand, borderColor: brand }]}>
+      <Text style={[styles.floorNum, active && { color: 'white' }, level === 0 && { fontSize: 15 }]}>
+        {level === 0 ? 'Trệt' : level}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  floorBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: border,
+    backgroundColor: surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  floorNum: { fontSize: 24, fontWeight: '800', color: '#46576A' },
+  floorTag: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    borderRadius: 18,
+    backgroundColor: 'white',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  floorTagNew: { backgroundColor: brand },
+  view3d: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'white',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  view3dText: { fontSize: 15, fontWeight: '800', color: brand },
+});

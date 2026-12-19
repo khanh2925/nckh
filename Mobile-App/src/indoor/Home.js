@@ -7,7 +7,7 @@ import { ui, Tap, Square, brand, ink, muted } from './Kit';
 import { groups, blocks, areas, highlights } from './catalog';
 import { venuePhotos, terminalPhotos, mapPhotos, journeyPhotos } from './scenes';
 import BannerPhoto from './JourneyArt';
-import { border, surface, signColor } from './palette';
+import { border, surface, signColor, mapColor } from './palette';
 import { journeysOf, minutesOf, doneCount } from './journeys';
 
 function Mark() {
@@ -63,7 +63,7 @@ export function SearchBar({ site, openSearch, qr }) {
     </View>
   );
 }
-export function Shortcuts({ items, choose }) {
+export function Shortcuts({ items, choose, legend = false }) {
   return (
     <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
       {items.map((key) => (
@@ -72,7 +72,7 @@ export function Shortcuts({ items, choose }) {
           style={{ flex: 1, alignItems: 'center', gap: 5, minHeight: 58 }}
           onPress={() => choose(key)}
         >
-          <Icon name={groups[key][1]} size={32} weight="duotone" color={signColor(groups[key][1])} />
+          <Icon name={groups[key][1]} size={32} weight="duotone" color={legend ? mapColor(key) : signColor(groups[key][1])} />
           <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: '600', color: ink, textAlign: 'center' }}>
             {groups[key][2] || groups[key][0]}
           </Text>
@@ -120,6 +120,7 @@ export default function Home({ app }) {
     small = height < 735;
   const code = building.code,
     airport = site.key === 'airport',
+    many = site.buildings.length > 1,
     clinic = site.key === 'hospital';
   const list = highlights(items.filter((p) => p.cat === site.primary));
   const gap = height - top < 870 ? 16 : 22;
@@ -188,14 +189,14 @@ export default function Home({ app }) {
             {site.title}
           </Text>
           <Tap
-            label={airport ? 'Đổi nhà ga' : 'Chọn địa điểm'}
-            onPress={() => setPanel(airport ? 'blocks' : 'sites')}
+            label={many ? 'Đổi ' + site.unit : 'Chọn địa điểm'}
+            onPress={() => setPanel(many ? 'blocks' : 'sites')}
             style={[ui.row, { gap: 4, minHeight: 42, alignSelf: 'flex-start' }]}
           >
             <Text style={{ color: '#FFF', fontSize: compact ? 14 : 15, fontWeight: '600' }}>
               {blocks[code]}, {areas[code]}
             </Text>
-            {airport && <Icon name="down" size={16} color="#FFF" />}
+            {many && <Icon name="down" size={16} color="#FFF" />}
           </Tap>
         </View>
       </View>
