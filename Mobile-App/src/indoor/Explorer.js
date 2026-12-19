@@ -175,7 +175,7 @@ function MapPage({ app }) {
   const [stack, setStack] = useState(false);
   useEffect(() => {
     setStack(false);
-  }, [level, route]);
+  }, [route]);
   const segment = app.segment;
   const previewTransfer = page === 'route' && !Number.isInteger(segment);
   const leg = moving
@@ -214,12 +214,12 @@ function MapPage({ app }) {
     (page === 'map' || (page === 'route' && legs.length > 1));
   const show3D = canStack && (stack || previewTransfer);
   const rail = !outdoor && (page === 'map' || detail) && building.floors.length > 1 && !show3D;
-  const pick = (lv) => {
+  const pick = (lv, stayIn3D = false) => {
     if (routing) {
       const i = route.legs.findIndex((l) => l.floor.building === floor.building && l.floor.level === lv);
       if (i >= 0) app.setSegment(i);
     } else app.setLevel(lv);
-    setStack(false);
+    setStack(stayIn3D);
   };
   const title = current?.outdoor
     ? 'Khuôn viên'
@@ -309,7 +309,7 @@ function MapPage({ app }) {
           route={route}
           index={segment}
           onPick={(i) => {
-            setStack(false);
+            setStack(show3D && route.legs[Math.floor(i)]?.floor.building === floor.building);
             app.setSegment(i);
           }}
         />
@@ -320,8 +320,8 @@ function MapPage({ app }) {
             building={currentBuilding}
             level={visibleLevel}
             route={routing ? { legs } : null}
-            onPick={pick}
-            onLevels={() => setPanel('levels')}
+            key={currentBuilding.code}
+            onFocus={(lv) => pick(lv, true)}
           />
         ) : (
           <Plan
@@ -380,11 +380,13 @@ function MapPage({ app }) {
         {page === 'map' || campus ? (
           <>
             <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
-            <Shortcuts
-              items={[site.primary, ...(campus ? site.quick : quick)].slice(0, 4)}
-              choose={choose}
-              legend
-            />
+            {!show3D && (
+              <Shortcuts
+                items={[site.primary, ...(campus ? site.quick : quick)].slice(0, 4)}
+                choose={choose}
+                legend
+              />
+            )}
           </>
         ) : detail ? (
           <>
