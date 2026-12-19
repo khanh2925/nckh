@@ -759,7 +759,7 @@ export default function Explorer() {
   };
   return (
     <View style={[ui.flex, { backgroundColor: '#E9EDF1' }]}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle={page === 'home' ? 'light-content' : 'dark-content'} />
       <View
         style={[
           ui.flex,

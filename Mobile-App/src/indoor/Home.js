@@ -1,12 +1,12 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-import Svg, { Path, Circle, SvgXml, Rect, G } from 'react-native-svg';
+import { Image, View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import Svg, { Path, Circle, Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
 import { ui, Tap, Square, brand, ink, muted } from './Kit';
 import { groups, blocks, areas, highlights } from './catalog';
-import { scenes } from './scenes';
-import JourneyArt, { journeyPaper } from './JourneyArt';
+import { venuePhotos, terminalPhotos, mapPhotos, journeyPhotos } from './scenes';
+import BannerPhoto from './JourneyArt';
 import { border, surface, signColor } from './palette';
 import { journeysOf, minutesOf, doneCount } from './journeys';
 
@@ -19,43 +19,31 @@ function Mark() {
     </Svg>
   );
 }
-function MapArt() {
+// Only darken the text side of the photograph. The landmark stays in full colour.
+function VenueCover({ site, code }) {
+  const source = terminalPhotos[code] || venuePhotos[site];
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 170 100" preserveAspectRatio="xMaxYMid slice">
-      <G transform="rotate(-22 85 50)">
-        <Path d="M4-60H225V170H4Z" fill="#DFE8F1" />
-        <Path d="M89-19h50v45H89zM7 62h52v42H7zM136 82h55v53h-55z" fill="#ACD8BD" />
-        <Path
-          d="M-20 19H214M-20 64h240M41-60v245M87-70v220M139-65v240M177-50v214"
-          fill="none"
-          stroke="#fff"
-          strokeWidth={7}
-        />
-        <Path
-          d="M5 41h83m-25-21v21m25 4h100M111 64v65M25 90h120"
-          stroke="#F8FAFF"
-          strokeWidth={3}
-          fill="none"
-        />
-        <Path
-          d="M30 64h46q11 0 11-10v-9h48"
-          stroke={brand}
-          strokeWidth={4}
-          fill="none"
-          strokeLinecap="round"
-        />
-        <Circle cx={30} cy={64} r={5} fill={brand} stroke="#fff" strokeWidth={2} />
-      </G>
-      <Path
-        d="M116 33c-10 0-17 7-17 17 0 12 17 28 17 28s17-16 17-28c0-10-7-17-17-17Z"
-        fill={brand}
-        stroke="#fff"
-        strokeWidth={2}
-      />
-      <Circle cx={116} cy={50} r={6} fill="white" />
-    </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Image style={styles.cover} source={source} resizeMode="cover" accessible={false} />
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="coverShade" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0" stopColor="#071929" stopOpacity={0.76} />
+            <Stop offset="0.39" stopColor="#071929" stopOpacity={0.57} />
+            <Stop offset="0.82" stopColor="#071929" stopOpacity={0.02} />
+          </LinearGradient>
+          <LinearGradient id="statusShade" x1="0%" y1="0%" x2="0%" y2="100%">
+            <Stop offset="0" stopColor="#061420" stopOpacity={0.48} />
+            <Stop offset="0.46" stopColor="#061420" stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#coverShade)" />
+        <Rect width="100%" height="100%" fill="url(#statusShade)" />
+      </Svg>
+    </View>
   );
 }
+
 export function SearchBar({ site, openSearch, qr }) {
   return (
     <View style={ui.row}>
@@ -101,13 +89,8 @@ function Journeys({ site, done, open }) {
         const n = doneCount(j, done),
           total = j.steps.length;
         return (
-          <Tap
-            key={j.key}
-            onPress={() => open(j.key)}
-            label={j.title}
-            style={[styles.banner, { backgroundColor: journeyPaper[j.key] }]}
-          >
-            <View style={{ flex: 1, paddingLeft: 16, paddingVertical: 12, gap: 4 }}>
+          <Tap key={j.key} onPress={() => open(j.key)} label={j.title} style={styles.banner}>
+            <View style={{ flex: 1, paddingLeft: 16, paddingRight: 6, paddingVertical: 12, gap: 4 }}>
               <View style={[ui.row, { gap: 6 }]}>
                 <Text style={[ui.label, { color: ink, fontSize: 17, fontWeight: '700', flexShrink: 1 }]}>
                   {j.title}
@@ -122,9 +105,7 @@ function Journeys({ site, done, open }) {
                     : `${total} bước, khoảng ${minutesOf(j)} phút`}
               </Text>
             </View>
-            <View style={{ width: '38%', height: 76 }}>
-              <JourneyArt journey={j.key} />
-            </View>
+            <BannerPhoto source={journeyPhotos[j.key]} />
           </Tap>
         );
       })}
@@ -157,22 +138,17 @@ export default function Home({ app }) {
     >
       <View
         style={{
-          backgroundColor: clinic ? '#C1E5EE' : airport ? '#BADCFA' : '#FFDEBA',
+          backgroundColor: '#223849',
           paddingTop: top,
           height: top + artH,
           overflow: 'hidden',
         }}
       >
-        <View
-          pointerEvents="none"
-          style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: artH }}
-        >
-          <SvgXml xml={scenes[site.key]} width="100%" height="100%" preserveAspectRatio="none" />
-        </View>
+        <VenueCover site={site.key} code={code} />
         <View style={[ui.between, { paddingHorizontal: 18, paddingTop: 6 }]}>
           <View style={[ui.row, { gap: 7 }]}>
             <Mark />
-            <Text style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.65, color: '#142E45' }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.65, color: '#FFF' }}>
               IndoorMap
             </Text>
           </View>
@@ -186,7 +162,7 @@ export default function Home({ app }) {
                 ui.row,
                 {
                   gap: 5,
-                  backgroundColor: 'rgba(255,255,255,.84)',
+                  backgroundColor: 'rgba(255,255,255,.95)',
                   borderRadius: 19,
                   paddingHorizontal: 12,
                   minHeight: 36,
@@ -198,14 +174,14 @@ export default function Home({ app }) {
             </View>
           </Tap>
         </View>
-        <View style={{ position: 'absolute', left: 20, top: top + artH * 0.315, width: '55%' }}>
+        <View style={{ position: 'absolute', left: 20, bottom: 30, width: '75%' }}>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
             style={{
-              fontSize: compact ? 22 : width > 410 ? 30 : 27,
-              fontWeight: '800',
-              color: '#102F49',
+              fontSize: compact ? 25 : width > 410 ? 32 : 29,
+              fontWeight: '700',
+              color: '#FFF',
               letterSpacing: -0.85,
             }}
           >
@@ -216,10 +192,10 @@ export default function Home({ app }) {
             onPress={() => setPanel(airport ? 'blocks' : 'sites')}
             style={[ui.row, { gap: 4, minHeight: 42, alignSelf: 'flex-start' }]}
           >
-            <Text style={{ color: '#294961', fontSize: compact ? 14 : 15, fontWeight: '600' }}>
+            <Text style={{ color: '#FFF', fontSize: compact ? 14 : 15, fontWeight: '600' }}>
               {blocks[code]}, {areas[code]}
             </Text>
-            {airport && <Icon name="down" size={16} color="#294961" />}
+            {airport && <Icon name="down" size={16} color="#FFF" />}
           </Tap>
         </View>
       </View>
@@ -276,7 +252,7 @@ export default function Home({ app }) {
         <Text style={[ui.head, { marginTop: gap + 2, marginBottom: 11 }]}>Tiện ích</Text>
         <Shortcuts items={quick} choose={choose} />
         <Tap onPress={viewMap} style={[styles.banner, { marginTop: gap + 2 }]}>
-          <View style={{ flex: 1, paddingLeft: 16, paddingVertical: 12, gap: 4 }}>
+          <View style={{ flex: 1, paddingLeft: 16, paddingRight: 6, paddingVertical: 12, gap: 4 }}>
             <View style={[ui.row, { gap: 6 }]}>
               <Text style={[ui.label, { color: ink, fontSize: 17, fontWeight: '700', flexShrink: 1 }]}>
                 Bản đồ {blocks[code].toLowerCase().replace(code.toLowerCase(), code)}
@@ -285,15 +261,14 @@ export default function Home({ app }) {
             </View>
             <Text style={[ui.meta, { color: '#47586A' }]}>{building.floors.length} tầng</Text>
           </View>
-          <View style={{ width: '38%', height: 76 }}>
-            <MapArt />
-          </View>
+          <BannerPhoto source={mapPhotos[site.key]} />
         </Tap>
       </View>
     </ScrollView>
   );
 }
 const styles = StyleSheet.create({
+  cover: { width: '100%', height: '100%' },
   destination: {
     flex: 1,
     minHeight: 50,

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   View,
   Text,
   PanResponder,
@@ -11,8 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import Icon from './Icon';
-import { SvgXml } from 'react-native-svg';
-import { thumbnails } from './scenes';
+import { venuePhotos } from './scenes';
 import { venueColors, surface, selected } from './palette';
 import TileLayer from '../map/TileLayer';
 import { ui, Tap, Square, brand, ink, muted } from './Kit';
@@ -281,7 +281,12 @@ export default function World({ app }) {
                 style={[ui.row, styles.row, compact && { minHeight: 54 }, first && styles.rowHot]}
               >
                 <View style={[styles.thumbnail, compact && { width: 52, height: 44 }]}>
-                  <SvgXml xml={thumbnails[row.v.key]} width="100%" height="100%" />
+                  <Image
+                    source={venuePhotos[row.v.key]}
+                    resizeMode="cover"
+                    accessible={false}
+                    style={{ width: '100%', height: '100%' }}
+                  />
                 </View>
                 <View style={ui.flex}>
                   <Text style={[ui.label, { fontSize: 17, fontWeight: '700' }]} numberOfLines={1}>
