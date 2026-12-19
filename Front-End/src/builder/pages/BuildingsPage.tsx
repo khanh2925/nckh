@@ -197,8 +197,8 @@ export default function BuildingsPage() {
                     <div className="overflow-hidden rounded-xl border bg-card">
                         <div className="flex items-center gap-4 border-b px-5 py-4">
                             <div className="min-w-0 flex-1">
-                                <h2 className="truncate text-base font-semibold"><span className="mr-2 text-muted-foreground">{building.code}</span>{building.name}</h2>
-                                <p className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
+                                <h2 className="truncate text-sm font-semibold"><span className="mr-2 text-muted-foreground">{building.code}</span>{building.name}</h2>
+                                <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
                                     {floors.length ? `${floors.length} tầng, ${withPlan} tầng đã căn bản vẽ, ${buildingPlaces.toLocaleString("vi-VN")} điểm quan tâm, ${buildingNodes.length.toLocaleString("vi-VN")} nút lối đi` : "Chưa có tầng nào"}
                                 </p>
                             </div>
@@ -269,7 +269,7 @@ export default function BuildingsPage() {
                             <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
                                 <FloorStack />
                                 <div>
-                                    <p className="text-[15px] font-semibold">Thêm tầng đầu tiên cho {building.code}</p>
+                                    <p className="text-sm font-semibold">Thêm tầng đầu tiên cho {building.code}</p>
                                     <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Mỗi tầng có một bản vẽ mặt bằng riêng. Thêm tầng xong thì tải bản vẽ và căn nó lên bản đồ.</p>
                                 </div>
                                 <Button onClick={openAddFloor}><Plus />Thêm tầng</Button>

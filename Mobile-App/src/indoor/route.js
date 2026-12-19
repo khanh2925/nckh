@@ -13,15 +13,17 @@ export const floorOf = (building, level) =>
 // Gộp các đoạn gần thẳng hàng thành một bước; ghi hướng rẽ và mốc gần chỗ rẽ.
 function stepsOf(floor, pts, target) {
   const segs = [];
+  let pos = 0;
   for (let i = 1; i < pts.length; i++) {
     const len = Math.sqrt(d2(pts[i - 1], pts[i]));
+    pos += len;
     if (len < 1) continue;
     const ang = Math.atan2(pts[i].y - pts[i - 1].y, pts[i].x - pts[i - 1].x);
     const last = segs[segs.length - 1];
     if (last && Math.abs(norm(ang - last.ang)) < 0.5) {
       last.len += len;
       last.end = pts[i];
-    } else segs.push({ ang, len, start: pts[i - 1], end: pts[i] });
+    } else segs.push({ ang, len, start: pts[i - 1], end: pts[i], off: (pos - len) * floor.mpp });
   }
   const landmark = (p) => {
     let best = null,
@@ -38,7 +40,7 @@ function stepsOf(floor, pts, target) {
   };
   return segs.map((sg, i) => {
     const m = Math.max(1, Math.round(sg.len * floor.mpp));
-    if (i === 0) return { icon: 'arrow-up', text: `Đi thẳng ${m} m`, m, at: sg.start };
+    if (i === 0) return { icon: 'arrow-up', text: `Đi thẳng ${m} m`, m, at: sg.start, off: 0 };
     const turn = norm(sg.ang - segs[i - 1].ang);
     const dir =
       Math.abs(turn) < 1.1 ? (turn > 0 ? 'Chếch phải' : 'Chếch trái') : turn > 0 ? 'Rẽ phải' : 'Rẽ trái';
@@ -46,10 +48,11 @@ function stepsOf(floor, pts, target) {
     const soft = Math.abs(turn) < 1.1;
     const icon =
       turn > 0 ? (soft ? 'arrow-up-right' : 'corner-up-right') : soft ? 'arrow-up-left' : 'corner-up-left';
-    return { icon, text: lm ? `${dir} tại ${lm}` : dir, m, at: sg.start };
+    return { icon, text: lm ? `${dir} tại ${lm}` : dir, m, at: sg.start, off: sg.off };
   });
 }
 const norm = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const lengthOf = (pts) => pts.slice(1).reduce((n, p, i) => n + Math.sqrt(d2(pts[i], p)), 0);
 
 // Đồ thị cả toà nhà: nút lối đi của mọi tầng, nút thang (nối với lối đi gần nhất),
 // và cạnh dọc giữa các thang chồng lên nhau ở hai tầng liền kề. Dữ liệu lối đi có chỗ
@@ -240,9 +243,12 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
 
   const steps = [];
   let meters = 0;
+  // Mỗi bước nhớ chặng của nó và số mét tính từ đầu chặng (off), để mô phỏng đi bộ biết đang ở bước nào.
   legs.forEach((leg, i) => {
+    leg.meters = lengthOf(leg.pts) * leg.floor.mpp;
     const st = stepsOf(leg.floor, leg.pts, to).map((s) => ({
       ...s,
+      leg,
       building: from.building,
       level: leg.floor.level,
     }));
@@ -257,6 +263,8 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
         icon: 'arrow-up-down',
         text: `${lift.type === 'elevator' ? 'Đi thang máy' : lift.type === 'escalator' ? 'Đi thang cuốn' : 'Đi thang bộ'} ${up ? 'lên' : 'xuống'} Tầng ${lv === 0 ? 'trệt' : lv}`,
         m: 0,
+        leg,
+        off: leg.meters,
         at: leg.pts[leg.pts.length - 1],
         building: from.building,
         level: leg.floor.level,
@@ -268,6 +276,8 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
     icon: 'flag',
     text: `Tới ${to.name || 'nơi cần đến'}`,
     m: 0,
+    leg: cur,
+    off: cur.meters,
     at: to,
     building: to.building,
     level: to.level,
@@ -287,23 +297,27 @@ function linkBuildings(from, to, liftOnly) {
   if (!first || !last) return null;
   first.legs[first.legs.length - 1].exit = exit;
   last.legs[0].entry = entry;
-  const outdoor = { floor: campusFloor, pts, from: exit, to: entry };
-  const metersOutside = Math.round(
-    pts.slice(1).reduce((n, p, i) => n + Math.sqrt(d2(pts[i], p)), 0) * campusFloor.mpp,
-  );
+  const outdoor = { floor: campusFloor, pts, from: exit, to: entry, meters: lengthOf(pts) * campusFloor.mpp };
+  const metersOutside = Math.round(outdoor.meters);
+  // Điểm đi là chính sảnh toà: không có chặng trong toà đi.
+  const inside = from.uid !== exit.uid;
   const meters = first.meters + last.meters + metersOutside;
   const steps = [
-    ...first.steps.slice(0, -1),
+    ...(inside ? first.steps.slice(0, -1) : []),
     {
       outdoor: true,
+      leg: outdoor,
+      off: 0,
       at: pts[0],
       m: metersOutside,
       icon: 'map',
-      text: 'Đi đến ' + blocks[to.building] + ' · ' + metersOutside + ' m',
+      text: 'Đi đến ' + blocks[to.building] + ', ' + metersOutside + ' m',
     },
     {
       level: entry.level,
       building: entry.building,
+      leg: outdoor,
+      off: outdoor.meters,
       at: entry,
       m: 0,
       icon: 'entry',
@@ -312,7 +326,7 @@ function linkBuildings(from, to, liftOnly) {
     ...last.steps,
   ];
   return {
-    legs: [...(from.uid === exit.uid ? [] : first.legs), outdoor, ...last.legs],
+    legs: [...(inside ? first.legs : []), outdoor, ...last.legs],
     steps,
     meters,
     campus: true,

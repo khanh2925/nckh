@@ -10,6 +10,14 @@ import { CompassIcon } from 'phosphor-react-native/src/icons/Compass';
 import { BookmarkSimpleIcon } from 'phosphor-react-native/src/icons/BookmarkSimple';
 import { BuildingsIcon } from 'phosphor-react-native/src/icons/Buildings';
 import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
+import { GearSixIcon } from 'phosphor-react-native/src/icons/GearSix';
+import { ShareNetworkIcon } from 'phosphor-react-native/src/icons/ShareNetwork';
+import { WarningIcon } from 'phosphor-react-native/src/icons/Warning';
+import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
+import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { VibrateIcon } from 'phosphor-react-native/src/icons/Vibrate';
+import { DotsThreeIcon } from 'phosphor-react-native/src/icons/DotsThree';
 import { QrCodeIcon } from 'phosphor-react-native/src/icons/QrCode';
 import { CrosshairIcon } from 'phosphor-react-native/src/icons/Crosshair';
 import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
@@ -105,6 +113,14 @@ const glyphs = {
   'corner-up-left': ArrowBendUpLeftIcon,
   'corner-up-right': ArrowBendUpRightIcon,
   info: InfoIcon,
+  camera: CameraIcon,
+  settings: GearSixIcon,
+  share: ShareNetworkIcon,
+  warning: WarningIcon,
+  trash: TrashIcon,
+  speaker: SpeakerHighIcon,
+  vibrate: VibrateIcon,
+  more: DotsThreeIcon,
 };
 
 export default function Icon({

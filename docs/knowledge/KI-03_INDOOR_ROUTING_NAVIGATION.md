@@ -50,3 +50,10 @@ Thời gian: `distance / 1.2 m/s + (số chặng - 1) × 45 s`, làm tròn lên 
 ## 4. Hiển thị (`MapView.jsx`)
 
 Chỉ vẽ chặng của tầng đang xem: chấm xanh, icon người đi bộ có mũi tên hướng đi, nút đổi tầng ở cuối chặng, ghim ở đích. Điểm đi/đến chọn trên bản đồ có marker riêng khi chưa có đường.
+
+## 5. Mô phỏng trên Mobile-App
+
+- Trong cùng tòa, `src/indoor/route.js` chia đường thành chặng theo tòa và tầng. Mỗi chặng lưu điểm ra khỏi thang (`arrival`) và điểm lên thang tiếp theo (`lift`) khi có. Thời gian mẫu gồm đi bộ 1,2 m/s, chờ thang máy 35 giây và 5 giây mỗi tầng, hoặc 25 giây mỗi tầng với các thang khác.
+- Giữa hai tòa thuộc IUH, ghép đường tới sảnh tòa đi, đường qua khuôn viên rồi đường từ sảnh tòa đến. Chặng ngoài trời có `floor.outdoor`. Tọa độ của chặng này thuộc `IUH_GROUND`. Các nút lối đi trong `src/indoor/campus.js` dùng gốc (3000, 3000), mỗi đơn vị tương ứng 6 px trên nền. Dijkstra dùng cùng mạng lối đi mà `CampusLayer.js` vẽ.
+- Mô phỏng đi bộ (`src/indoor/useWalk.js`) làm theo màn Đang đi của bản web (`useTripEngine`): một chấm tự tiến dọc tuyến 1,3 m/giây (có nút 1×, 2×, 4×), bản đồ bám theo chấm, đoạn đã đi tô xám. Thanh trên báo chỗ rẽ sắp tới và số mét còn lại. Tới thang thì dừng, chờ bấm "Đã tới Tầng n" mới sang tầng mới; ra vào toà thì đi tiếp không hỏi. Tới đích hiện số mét và thời gian đã đi. Để biết đang ở bước nào, mỗi bước trong `route.steps` có `leg` (chặng) và `off` (mét tính từ đầu chặng), mỗi chặng có `meters`.
+- Phòng, sảnh, lối nối và thời gian là dữ liệu giả lập. Không sử dụng cho dẫn đường thực địa. Các địa điểm khác vẫn chỉ hỗ trợ dẫn đường trong cùng một tòa.

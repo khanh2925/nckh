@@ -80,12 +80,13 @@ const TONES = { blue: "", green: "", amber: "", violet: "", muted: "" };
 
 export function Stat({ label, value, hint, icon, tone = "blue" }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode; tone?: keyof typeof TONES }) {
     return (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
-            <div className={`min-w-0 ${TONES[tone]}`}>
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">{icon && <span aria-hidden="true" className="[&_svg]:size-3.5">{icon}</span>}{label}</p>
-                <p className="text-lg leading-tight font-semibold whitespace-nowrap tabular-nums">{value}</p>
-                {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        <div className="relative min-h-20 rounded-xl border bg-card px-4 py-3">
+            <div className={`min-w-0 pr-9 ${TONES[tone]}`}>
+                <p className="truncate text-xs text-muted-foreground">{label}</p>
+                <p className="mt-0.5 text-lg leading-tight font-semibold whitespace-nowrap tabular-nums">{value}</p>
+                {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}
             </div>
+            {icon && <span aria-hidden="true" className="absolute top-3 right-3 flex size-7 items-center justify-center rounded-md bg-muted text-muted-foreground [&_svg]:size-3.5">{icon}</span>}
         </div>
     );
 }

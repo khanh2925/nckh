@@ -6,10 +6,9 @@ import {
     formatMeters, isStepSkipped, planJourney, searchPlaces, stepCandidates,
     type JourneyAnswers, type JourneyDto, type JourneyStepDto, type Place, type VenueModel
 } from "@indoor-map/core";
-import { ChevronsUpDown, CircleAlert, Clock, Flag, GripVertical, HelpCircle, MapPin, Plus, Route, Search, Trash2, Workflow, X } from "lucide-react";
+import { CircleAlert, Clock, Flag, GripVertical, HelpCircle, MapPin, Plus, Route, Search, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,12 +23,55 @@ import { useAction, useFeedback } from "../../console/ui";
 import { floorLabel } from "../FloorList";
 import { useWorkspace } from "../Workspace";
 import JourneyMap from "../JourneyMap";
+import { ImageField } from "../ImageField";
+import { useLocalDraft } from "../localDraft";
 
 const MAX_STEPS = 15;
 const MAX_QUESTIONS = 3;
 const MAX_INSTRUCTION = 280;
 const newStep = (n: number): JourneyStepDto => ({ title: `Bước ${n}`, targetType: null, targetLocationId: null, optional: false, skipIf: [], dwellMinutes: null, mustConfirm: true });
 const newJourney = (): JourneyDto => ({ id: 0, name: "Quy trình mới", description: "", status: "DRAFT", questions: [], steps: [newStep(1), newStep(2)] });
+
+// Mẫu dựng nhanh: tên bước, hướng dẫn và thời gian có sẵn; nơi đến tự gắn theo loại điểm nếu địa điểm có loại đó.
+type Template = { name: string; description: string; question?: string; steps: [title: string, type: string, minutes: number, instruction: string, skipIfYes?: boolean][] };
+const TEMPLATES: Template[] = [
+    {
+        name: "Buổi học đầu tiên", description: "Dẫn sinh viên mới từ cổng tới lớp.",
+        steps: [
+            ["Vào sảnh chính", "entrance", 2, "Quẹt thẻ sinh viên ở cổng. Chưa có thẻ thì đưa giấy báo nhập học cho bảo vệ."],
+            ["Ghé văn phòng khoa", "office", 10, "Nhận thời khoá biểu và hỏi lớp sinh hoạt."],
+            ["Làm thẻ thư viện", "library", 10, "Mang thẻ sinh viên. Thẻ thư viện dùng để mượn sách và đặt chỗ tự học."],
+            ["Tới phòng học", "classroom", 3, "Xem số phòng trên thời khoá biểu."]
+        ]
+    },
+    {
+        name: "Đi máy bay", description: "Từ sảnh đi tới cửa ra máy bay.", question: "Bạn đã check-in trực tuyến và chỉ có xách tay?",
+        steps: [
+            ["Làm thủ tục, ký gửi hành lý", "checkin", 15, "Mang CCCD hoặc hộ chiếu.", true],
+            ["Kiểm tra an ninh", "security", 10, "Chuẩn bị CCCD và thẻ lên máy bay. Để laptop và điện thoại ra khay riêng."],
+            ["Ra cửa máy bay", "gate", 5, "Có mặt ở cửa trước giờ lên máy bay 30 phút."]
+        ]
+    },
+    {
+        name: "Khám bệnh", description: "Từ quầy tiếp nhận tới lúc nhận thuốc.", question: "Bạn đã đặt lịch khám trước chưa?",
+        steps: [
+            ["Lấy số, đăng ký khám", "reception", 10, "Mang CCCD và thẻ bảo hiểm y tế.", true],
+            ["Đóng phí khám", "payment", 5, "Giữ phiếu thu để vào phòng khám."],
+            ["Vào phòng khám", "clinic", 20, "Chờ gọi số trên bảng điện tử trước cửa phòng."],
+            ["Nhận thuốc", "pharmacy", 10, "Đưa đơn thuốc ở quầy. Hỏi lại cách uống nếu chưa rõ."]
+        ]
+    }
+];
+function fromTemplate(t: Template, hasType: (code: string) => boolean): JourneyDto {
+    return {
+        id: 0, name: t.name, description: t.description, status: "DRAFT",
+        questions: t.question ? [{ id: "q1", text: t.question }] : [],
+        steps: t.steps.map(([title, type, minutes, instruction, skip]) => ({
+            title, instruction, targetType: hasType(type) ? type : null, targetLocationId: null, optional: false,
+            skipIf: skip && t.question ? [{ questionId: "q1", answer: true }] : [], dwellMinutes: minutes, mustConfirm: true
+        }))
+    };
+}
 
 function placeLabel(model: VenueModel, place: Place): string {
     const floor = model.floorsById.get(place.floorId);
@@ -47,15 +89,6 @@ function targetText(model: VenueModel, step: JourneyStepDto): string | null {
         return `${model.typeOf(step.targetType).name} gần nhất trong ${count} nơi`;
     }
     return null;
-}
-
-function Idle({ icon, text }: { icon: React.ReactNode; text: string }) {
-    return (
-        <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-            <span className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]">{icon}</span>
-            <p className="text-sm text-muted-foreground">{text}</p>
-        </div>
-    );
 }
 
 /** Tìm và chọn một điểm của địa điểm (705 điểm ở sân bay: tìm thay vì danh sách thả xuống) */
@@ -105,6 +138,17 @@ export default function JourneysPage() {
     const [startId, setStartId] = useState<number | null>(null);
     const [answers, setAnswers] = useState<JourneyAnswers>({});
     const [view, setView] = useState<"list" | "flow">("list");
+    // Ảnh của quy trình và của từng bước (app khách hiện trên thẻ quy trình và thẻ bước). Backend chưa có trường ảnh
+    // nên lưu tạm trên trình duyệt theo id quy trình; mảng steps đi cùng thứ tự các bước.
+    type JourneyImages = { cover: string | null; steps: (string | null)[] };
+    const [allImages, setAllImages] = useLocalDraft<Record<string, JourneyImages>>(`indoor-map.journeyImages.${venueId}`, {});
+    const imageKey = String(draft?.id ?? 0);
+    const images = allImages[imageKey] ?? { cover: null, steps: [] };
+    const editImages = (fn: (i: JourneyImages) => void) => setAllImages(all => {
+        const next = structuredClone(all[imageKey] ?? { cover: null, steps: [] });
+        fn(next);
+        return { ...all, [imageKey]: next };
+    });
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
     useEffect(() => {
@@ -148,6 +192,10 @@ export default function JourneysPage() {
             status === "PUBLISHED" ? "Đã công khai quy trình" : status === "DRAFT" ? "Đã chuyển về nháp" : "Đã lưu quy trình"
         );
         if (!saved) return;
+        if (!draft.id) setAllImages(all => {
+            const { 0: fresh, ...rest } = all;
+            return fresh ? { ...rest, [String(saved.id)]: fresh } : all;
+        });
         setDraft(saved);
         setDirty(false);
         setList(rows => {
@@ -188,6 +236,8 @@ export default function JourneysPage() {
         .map(code => ({ code, name: model.typeOf(code).name, count: model.locations.filter(l => (l.type ?? "other") === code).length }))
         .sort((a, b) => a.name.localeCompare(b.name, "vi")), [model]);
 
+    const hasType = (code: string) => typesWithPlaces.some(t => t.code === code);
+
     const stepEditor = draft && stepIndex != null && step ? (
         <div className="space-y-4 border-t px-3.5 pt-3.5 pb-3">
                 <div className="space-y-2">
@@ -199,6 +249,11 @@ export default function JourneysPage() {
                     <Textarea id="st-ins" rows={3} maxLength={MAX_INSTRUCTION} value={step.instruction ?? ""} placeholder="Chuẩn bị CCCD và thẻ lên máy bay"
                         onChange={e => editStep(stepIndex, s => { s.instruction = e.target.value; })} />
                     <p className="text-right text-xs text-muted-foreground tabular-nums">{(step.instruction ?? "").length}/{MAX_INSTRUCTION}</p>
+                </div>
+                <div className="space-y-2">
+                    <Label>Ảnh của bước</Label>
+                    <ImageField label={`Ảnh bước ${stepIndex + 1}`} ratio="16/9" value={images.steps[stepIndex]} hint="Tải ảnh nơi làm bước này"
+                        onChange={v => editImages(im => { while (im.steps.length <= stepIndex) im.steps.push(null); im.steps[stepIndex] = v; })} />
                 </div>
                 <div className="space-y-2">
                     <Label>Nơi đến</Label>
@@ -277,7 +332,7 @@ export default function JourneysPage() {
                 )}
             <div className="flex items-center justify-between border-t pt-3">
                 <Button variant="ghost" size="sm" className="-ml-2 text-destructive hover:text-destructive" disabled={draft.steps.length <= 1}
-                    onClick={() => { edit(j => { j.steps.splice(stepIndex, 1); }); setStepIndex(null); }}><Trash2 />Xoá bước</Button>
+                    onClick={() => { edit(j => { j.steps.splice(stepIndex, 1); }); editImages(im => { im.steps.splice(stepIndex, 1); }); setStepIndex(null); }}><Trash2 />Xoá bước</Button>
                 <Button variant="outline" size="sm" onClick={() => setStepIndex(null)}>Xong</Button>
             </div>
         </div>
@@ -300,57 +355,66 @@ export default function JourneysPage() {
                 )}
             </HeaderActions>
 
+            {/* Trái: mọi quy trình của địa điểm */}
+            <aside aria-label="Danh sách quy trình" className="flex w-60 shrink-0 flex-col border-r bg-background">
+                <div className="flex h-12 shrink-0 items-center justify-between border-b pr-2 pl-4">
+                    <p className="text-sm font-semibold">Quy trình <span className="font-normal text-muted-foreground tabular-nums">{list?.length ?? 0}</span></p>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label="Tạo quy trình" title="Tạo quy trình" onClick={() => void open(newJourney())}><Plus /></Button>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                    {error && <ErrorState error={error} onRetry={() => setAttempt(a => a + 1)} />}
+                    {!list && !error && <div className="space-y-2">{[0, 1, 2].map(i => <Skeleton key={i} className="h-9 rounded-md" />)}</div>}
+                    <ul className="space-y-0.5">
+                        {draft && draft.id === 0 && (
+                            <li><JourneyRow name={draft.name} steps={draft.steps.length} status="NEW" active /></li>
+                        )}
+                        {(list ?? []).map(j => {
+                            const active = draft?.id === j.id;
+                            return <li key={j.id}><JourneyRow name={active ? draft.name : j.name} steps={(active ? draft : j).steps.length} status={active && dirty ? "DIRTY" : j.status ?? "DRAFT"} active={active} onClick={() => !active && void open(j)} /></li>;
+                        })}
+                    </ul>
+                    {list?.length === 0 && !draft && <p className="px-2 py-1.5 text-sm text-muted-foreground">Chưa có quy trình nào.</p>}
+                </div>
+            </aside>
+
             {/* Giữa: quy trình đang soạn */}
             <section aria-label="Quy trình đang soạn" className="flex min-w-0 flex-1 bg-paper">
                 {!draft ? (
-                    <div className="m-auto w-96 overflow-hidden rounded-xl border bg-background">
-                        {error && <div className="p-3"><ErrorState error={error} onRetry={() => setAttempt(a => a + 1)} /></div>}
-                        {!list && !error && <div className="space-y-2 p-3">{[0, 1].map(i => <Skeleton key={i} className="h-10 rounded-md" />)}</div>}
-                        {list?.length === 0 && <Idle icon={<Workflow />} text="Tạo quy trình đầu tiên, ví dụ: làm thủ tục, kiểm tra an ninh, ra cửa máy bay." />}
-                        {list && list.length > 0 && (
-                            <ul className="divide-y">
-                                {list.map(j => (
-                                    <li key={j.id}>
-                                        <button type="button" onClick={() => void open(j)} className="flex w-full flex-col items-start px-4 py-2.5 text-left hover:bg-muted">
-                                            <span className="text-sm font-medium">{j.name}</span>
-                                            <span className="text-xs text-muted-foreground">{j.steps.length} bước, {j.status === "PUBLISHED" ? "công khai" : "nháp"}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                        <div className="border-t p-3"><Button className="w-full" onClick={() => void open(newJourney())}><Plus />Tạo quy trình</Button></div>
+                    <div className="min-w-0 flex-1 overflow-y-auto p-6">
+                        <div className="mx-auto grid max-w-5xl gap-3 lg:grid-cols-3">
+                            {TEMPLATES.map(t => (
+                                <button key={t.name} type="button" onClick={() => void open(fromTemplate(t, hasType))}
+                                    className="flex flex-col rounded-xl border bg-background p-4 text-left transition-colors hover:border-primary">
+                                    <span className="text-sm font-semibold">{t.name}</span>
+                                    <ol className="mt-3 flex-1 space-y-2">
+                                        {t.steps.map(([title, type, minutes], n) => (
+                                            <li key={title} className="flex items-center gap-2 text-sm">
+                                                <span className="flex size-5 shrink-0 items-center justify-center rounded bg-foreground text-[11px] font-semibold text-background">{n + 1}</span>
+                                                <span className="min-w-0 flex-1 truncate">{title}</span>
+                                                <span className={cn("shrink-0 text-xs tabular-nums", hasType(type) ? "text-muted-foreground" : "text-[#b45309]")}>{hasType(type) ? `${minutes} phút` : "chưa có điểm"}</span>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                    <span className="mt-4 text-sm font-medium text-primary">Dùng mẫu này</span>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="mx-auto mt-3 max-w-5xl"><Button variant="outline" onClick={() => void open(newJourney())}><Plus />Tạo quy trình trống</Button></div>
                     </div>
                 ) : (
                     <>
                     <div className="flex w-[400px] shrink-0 flex-col divide-y overflow-y-auto border-r bg-background">
 
                         <div className="space-y-3 p-4">
-                            <div className="flex items-center gap-1.5">
-                                <Input id="jr-name" aria-label="Tên quy trình" value={draft.name} maxLength={120} className="h-9 font-semibold"
-                                    onChange={e => edit(j => { j.name = e.target.value; })} />
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" size="icon" className="size-9 shrink-0" aria-label="Đổi quy trình" title="Đổi quy trình"><ChevronsUpDown /></Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end" className="w-72">
-                                        {(list ?? []).map(j => (
-                                            <DropdownMenuItem key={j.id} onSelect={() => j.id !== draft.id && void open(j)} className="flex-col items-start gap-0">
-                                                <span className={cn("w-full truncate text-sm", j.id === draft.id && "font-semibold text-primary")}>{j.id === draft.id ? draft.name : j.name}</span>
-                                                <span className="text-xs text-muted-foreground">{j.steps.length} bước, {j.status === "PUBLISHED" ? "công khai" : "nháp"}{j.id === draft.id && dirty ? ", chưa lưu" : ""}</span>
-                                            </DropdownMenuItem>
-                                        ))}
-                                        {(list?.length ?? 0) > 0 && <DropdownMenuSeparator />}
-                                        <DropdownMenuItem onSelect={() => void open(newJourney())}><Plus />Tạo quy trình mới</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
+                            <Input id="jr-name" aria-label="Tên quy trình" value={draft.name} maxLength={120} className="h-9 font-semibold"
+                                onChange={e => edit(j => { j.name = e.target.value; })} />
                             <Textarea id="jr-desc" aria-label="Mô tả cho khách" rows={2} placeholder="Mô tả cho khách" value={draft.description ?? ""} onChange={e => edit(j => { j.description = e.target.value; })} />
+                            <ImageField label="Ảnh quy trình" ratio="3/1" value={images.cover} hint="Tải ảnh cho thẻ quy trình" onChange={v => editImages(im => { im.cover = v; })} />
                         </div>
 
                         <div className="space-y-3 p-4">
                             <div className="flex items-center justify-between gap-3">
-                                <p className="text-sm font-semibold">Câu hỏi đầu <span className="font-normal text-muted-foreground">{draft.questions.length ? `(${draft.questions.length}/${MAX_QUESTIONS})` : "Hỏi Có/Không để bỏ bước không cần"}</span></p>
+                                <p className="text-sm font-semibold">Câu hỏi đầu <span className="font-normal text-muted-foreground tabular-nums">{draft.questions.length}/{MAX_QUESTIONS}</span></p>
                                 <Button variant="ghost" size="sm" className="-mr-2 text-primary" disabled={draft.questions.length >= MAX_QUESTIONS}
                                     onClick={() => edit(j => {
                                         const used = new Set(j.questions.map(q => q.id));
@@ -359,6 +423,7 @@ export default function JourneysPage() {
                                         j.questions.push({ id: `q${n}`, text: "" });
                                     })}><Plus />Thêm</Button>
                             </div>
+                            {draft.questions.length === 0 && <p className="text-sm text-muted-foreground">Hỏi khách một câu Có/Không để bỏ bước họ không cần.</p>}
                             {draft.questions.map((q, qi) => (
                                 <div key={q.id} className="flex items-center gap-2">
                                     <Input value={q.text} placeholder="Bạn đã check-in trực tuyến chưa?" aria-label={`Câu hỏi ${qi + 1}`}
@@ -380,7 +445,7 @@ export default function JourneysPage() {
                                     </p>
                                 )}
                             </div>
-                            {plan?.error && (
+                            {plan?.error && missingTarget < 0 && (
                                 <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                                     <CircleAlert className="mt-0.5 size-4 shrink-0" />{plan.error}
                                 </p>
@@ -390,6 +455,10 @@ export default function JourneysPage() {
                                     if (!over || active.id === over.id) return;
                                     const from = Number(String(active.id).slice(2)), to = Number(String(over.id).slice(2));
                                     edit(j => { j.steps = arrayMove(j.steps, from, to); });
+                                    editImages(im => {
+                                        while (im.steps.length < draft.steps.length) im.steps.push(null);
+                                        im.steps = arrayMove(im.steps, from, to);
+                                    });
                                     setStepIndex(to);
                                 }}>
                                     <SortableContext items={draft.steps.map((_, i) => `s-${i}`)} strategy={verticalListSortingStrategy}>
@@ -471,11 +540,25 @@ function SortableStep({ id, index, step, target, selected, skipped, skipReason, 
                     </span>
                     {target
                         ? <span className="block truncate text-xs text-muted-foreground">{skipReason ?? meta}</span>
-                        : <span className="flex items-center gap-1 text-xs text-destructive"><CircleAlert className="size-3.5" />Chưa chọn nơi đến</span>}
+                        : <span className="flex items-center gap-1 text-xs text-[#b45309]"><MapPin className="size-3.5" />Chọn nơi đến</span>}
                 </button>
             </div>
             {children}
         </li>
+    );
+}
+
+/** Một dòng trong danh sách quy trình: tên, số bước, chấm trạng thái (xanh: công khai, xám: nháp, cam: chưa lưu) */
+function JourneyRow({ name, steps, status, active, onClick }: { name: string; steps: number; status: "PUBLISHED" | "DRAFT" | "NEW" | "DIRTY" | string; active: boolean; onClick?(): void }) {
+    const tone = status === "PUBLISHED" ? "bg-[#16a34a]" : status === "NEW" || status === "DIRTY" ? "bg-[#d97706]" : "bg-[#c8ccd3]";
+    const label = status === "PUBLISHED" ? "Công khai" : status === "NEW" || status === "DIRTY" ? "Chưa lưu" : "Nháp";
+    return (
+        <button type="button" onClick={onClick} aria-current={active} title={label}
+            className={cn("flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm", active ? "bg-accent font-medium" : "hover:bg-muted")}>
+            <span aria-label={label} className={cn("size-2 shrink-0 rounded-full", tone)} />
+            <span className="min-w-0 flex-1 truncate">{name || "Chưa đặt tên"}</span>
+            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{steps} bước</span>
+        </button>
     );
 }
 
@@ -516,9 +599,9 @@ function JourneyFlow({ model, journey, start, plan, stepIndex, onSelect }: {
                                     <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-[8px] text-sm font-semibold text-white", stepIndex === i ? "bg-primary" : "bg-foreground")}>{i + 1}</span>
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate font-semibold">{s.title || "Chưa đặt tên"}</span>
-                                        <span className="block truncate text-[13px] text-muted-foreground">
+                                        <span className="block truncate text-xs text-muted-foreground">
                                             {sp?.place ? placeLabel(model, sp.place) : targetText(model, s) ?? "Chưa chọn nơi đến"}
-                                            {s.dwellMinutes ? ` · ${s.dwellMinutes} phút` : ""}
+                                            {s.dwellMinutes ? `, ${s.dwellMinutes} phút` : ""}
                                         </span>
                                         {(conds.length > 0 || s.optional) && (
                                             <span className="mt-1 block text-xs text-muted-foreground">
@@ -526,7 +609,7 @@ function JourneyFlow({ model, journey, start, plan, stepIndex, onSelect }: {
                                             </span>
                                         )}
                                     </span>
-                                    {sp?.route && !sp.skipped && <span className="shrink-0 text-[13px] font-semibold text-primary tabular-nums">{formatMeters(sp.route.distance)}</span>}
+                                    {sp?.route && !sp.skipped && <span className="shrink-0 text-sm font-semibold text-primary tabular-nums">{formatMeters(sp.route.distance)}</span>}
                                 </button>
                             </div>
                         </div>
@@ -534,7 +617,7 @@ function JourneyFlow({ model, journey, start, plan, stepIndex, onSelect }: {
                 })}
                 <Line />
                 <div className="mx-auto flex items-center gap-2 rounded-full border-2 border-foreground bg-background px-4 py-2 text-sm font-semibold">
-                    <MapPin className="size-4" />Hoàn tất{plan && !plan.error ? ` · ${Math.max(1, Math.round(plan.walkSeconds / 60)) + plan.dwellMinutes} phút` : ""}
+                    <MapPin className="size-4" />Hoàn tất{plan && !plan.error ? `, ${Math.max(1, Math.round(plan.walkSeconds / 60)) + plan.dwellMinutes} phút` : ""}
                 </div>
             </div>
         </div>

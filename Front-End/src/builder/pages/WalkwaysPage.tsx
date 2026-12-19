@@ -313,7 +313,7 @@ export default function WalkwaysPage() {
                 <div className="grid grid-cols-3 gap-2 border-b p-3">
                     {([["nút", floorNodes.length], ["cạnh", floorEdges.length], ["mét", Math.round(floorMeters)]] as const).map(([label, n]) => (
                         <div key={label} className="rounded-lg bg-muted px-3 py-2">
-                            <p className="text-base font-semibold tabular-nums">{n.toLocaleString("vi-VN")}</p>
+                            <p className="text-lg font-semibold tabular-nums">{n.toLocaleString("vi-VN")}</p>
                             <p className="text-xs text-muted-foreground">{label}</p>
                         </div>
                     ))}
@@ -414,7 +414,7 @@ export default function WalkwaysPage() {
                     <>
                         <div className="flex items-start gap-2 border-b p-4">
                             <div className="min-w-0 flex-1">
-                                <h2 className="text-base font-semibold">{node.connector ?? "Nút lối đi"}</h2>
+                                <h2 className="text-sm font-semibold">{node.connector ?? "Nút lối đi"}</h2>
                                 <p className="mt-1 truncate text-xs text-muted-foreground" title={node.id}>{floorLabel(model, model.floorsById.get(node.floorId))}, {node.id}</p>
                             </div>
                             <Button type="button" variant="ghost" size="icon" className="size-8" aria-label="Bỏ chọn" onClick={() => setSelected(null)}><X /></Button>

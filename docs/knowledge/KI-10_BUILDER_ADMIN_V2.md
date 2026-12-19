@@ -32,18 +32,24 @@ Front-End/src/
     app.css             Tailwind + theme shadcn
     page.tsx            Page, Section, Stat, EmptyState, ErrorState
     Shell.tsx           ConsoleFrame, NavGroup, NavItem, HeaderActions, HeaderStatus, SaveState
-    ConsoleRoot.tsx     provider, .cb-root, chặn màn hình điện thoại
+    ConsoleRoot.tsx     provider, .cb-root, cho phép tạo địa điểm trên điện thoại, giới hạn trình biên tập ở màn hình từ 900 px
     routes.tsx          bảng route (lazy)
   builder/
     Workspace.tsx       tải toàn bộ dữ liệu 1 địa điểm, model = buildVenueModel(data), reload/patch, khung + sidebar bước
     EditorMap.tsx       Leaflet + lớp bản vẽ (SVG hoặc ảnh), render-prop nhận map
     layers.tsx          ClickLayer, PlacesLayer (kéo được), ZonesLayer, DraftPolygonLayer, WalkwayPreviewLayer
     AuthPages.tsx       đăng nhập, đăng ký (tài khoản mới ở trạng thái PENDING), quên mật khẩu, bảo trì
-    AuthArt.tsx         hình minh hoạ màn đăng nhập (mặt bằng T1 thật + tuyến tới Cửa 12)
+    FloorIllustration.tsx  sơ đồ 2D thu nhỏ khi tạo địa điểm
+    LoginLight.tsx      đèn pin ở ô mật khẩu đăng nhập, hỗ trợ chuột, cảm ứng, bàn phím và giảm chuyển động
+    landscape.css       biểu mẫu xác thực một cột căn giữa trên nền sơ đồ ngày/đêm
+    blueprint.svg       bản vẽ nền minh họa, không gắn với địa điểm thật
+    onboarding.css      giao diện xác thực, trang tạo địa điểm chia cột theo bề rộng vùng nội dung
     FloorList.tsx       floorLabel()
     map.css             marker Leaflet của trình biên tập
     pages/              từng màn hình (bảng dưới)
-  admin/AdminPages.tsx  tổng quan, kiểm duyệt, người dùng, danh mục mẫu, cấu hình, nhật ký
+  admin/AdminPages.tsx  khung Admin, tổng quan, kiểm duyệt địa điểm, người dùng, danh mục (loại mẫu)
+  admin/AdminSystem.tsx cấu hình hệ thống (tab Cấu hình + tab Nhật ký), nhật ký mẫu dùng chung cho Tổng quan
+  admin/AdminWorkflows.tsx  danh mục: quy trình mẫu
 packages/core/src/
   checks.ts             analyzeVenue(): nút lẻ, mảnh lối đi rời, điểm không tới được, thang chưa nối, tầng thiếu bản vẽ
   projection.ts         + anchorsFromTwoPoints (2 cặp điểm bất kỳ -> anchor/end/depthScale), describeProjection
@@ -57,7 +63,7 @@ packages/core/src/
 | Quên mật khẩu | `/forgot` | `AuthPages.tsx` | **chưa có API** (gửi đi hiện "Chưa khả dụng") |
 | Bảo trì / lỗi máy chủ | `/maintenance` | `AuthPages.tsx` | **chưa có API** chế độ bảo trì |
 | Địa điểm của tôi | `/builder` | `VenuesPage.tsx` | `/api/my/venues` |
-| Tạo địa điểm (3 bước: thông tin, vị trí — tìm địa chỉ qua Nominatim/OSM hoặc chấm ghim, phạm vi) | `/builder/new` | `VenueCreatePage.tsx` | `POST /api/venues` |
+| Tạo địa điểm (xem trước thông tin, chọn vị trí qua Nominatim/OSM hoặc ghim, khoanh vùng tùy chọn từ 3 đỉnh) | `/builder/new` | `VenueCreatePage.tsx` | `POST /api/venues` |
 | Thống kê | `/builder/stats` | `SimplePages.tsx` | số liệu từ dữ liệu địa điểm; lượt dùng **chưa có API** |
 | Tài khoản | `/builder/account` | `SimplePages.tsx` | `/api/auth/me`, đổi mật khẩu |
 | Thông báo | `/builder/notifications` | `NotificationsPage.tsx` | **chưa có API** |
@@ -76,11 +82,13 @@ packages/core/src/
 | Cài đặt địa điểm (thông tin, vị trí ghim, phạm vi, xoá) | `/builder/v/:id/settings` | `VenueSettingsPage.tsx` | `PUT/DELETE /api/venues/{id}` |
 | Khác biệt bản nháp | `/builder/v/:id/diff` | `DiffPage.tsx` | **chưa có API** (sửa là lưu thẳng, không có bản công khai riêng) |
 | Admin · Tổng quan | `/admin` | `AdminPages.tsx` | `/api/admin/*` |
-| Admin · Kiểm duyệt | `/admin/review` | | đổi trạng thái, chuyển chủ sở hữu |
+| Admin · Kiểm duyệt địa điểm | `/admin/review` | | đổi trạng thái, chuyển chủ sở hữu; lịch sử kiểm duyệt là dữ liệu mẫu |
 | Admin · Người dùng | `/admin/users` | | duyệt / khoá / mở khoá |
-| Admin · Danh mục mẫu | `/admin/templates` | | type templates theo loại hình |
-| Admin · Cấu hình | `/admin/settings` | | **chưa có API** (hiện cấu hình hiện tại, chỉ đọc) |
-| Admin · Nhật ký | `/admin/logs` | | **chưa có API** |
+| Admin · Danh mục | `/admin/templates` | `AdminPages.tsx`, `AdminWorkflows.tsx` | loại mẫu: API thật, mẫu thiếu `kind` được xem là mẫu Chung; quy trình mẫu: **chưa có API**, lưu `localStorage` |
+| Admin · Cấu hình hệ thống | `/admin/settings` | `AdminSystem.tsx` | **chưa có API**: sửa được, lưu `localStorage` (`indoor-map.systemConfig`); tab Nhật ký (`?tab=logs`) là dữ liệu mẫu. `/admin/logs` chuyển hướng về đây |
+
+Thanh bên Admin = Tổng quan + đúng bốn use case của quản trị hệ thống trong `docs/uml/01_usecase.drawio`
+(Kiểm duyệt địa điểm, Quản lý người dùng, Quản lý danh mục, Cấu hình hệ thống). Số liệu chưa có API gắn nhãn "Chưa khả dụng". Các màn demo cục bộ như nhật ký và quy trình mẫu dùng nhãn "Dữ liệu minh hoạ".
 | 404 | mọi đường dẫn khác | `portal/ComingSoon.tsx` | — |
 
 ## Ghi chú kỹ thuật

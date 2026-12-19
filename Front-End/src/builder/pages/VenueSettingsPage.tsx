@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { EyeOff, Info, Lock, Trash2, Undo2, UserPlus, X } from "lucide-react";
+import { EyeOff, Lock, Trash2, Undo2, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
@@ -10,7 +9,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { venueApi } from "../../console/api";
@@ -21,25 +19,17 @@ import { useWorkspace } from "../Workspace";
 import { LocationPicker } from "../LocationPicker";
 import { OutlineMap } from "./VenueCreatePage";
 import { KIND_LABEL } from "./VenuesPage";
-
-function NotAvailable({ children }: { children: string }) {
-    return (
-        <Alert>
-            <Info />
-            <AlertTitle>Chưa khả dụng</AlertTitle>
-            <AlertDescription>{children}</AlertDescription>
-        </Alert>
-    );
-}
+import { ContactSection, EntranceSection, ImagesSection, MembersSection } from "./VenueSettingsExtras";
 
 // Cài đặt địa điểm: tên, loại hình, mô tả, vùng bao (venueApi.update); gỡ xuất bản; xoá địa điểm (venueApi.remove).
 export default function VenueSettingsPage() {
-    const { venueId, data, patch } = useWorkspace();
+    const { venueId, data, patch, model } = useWorkspace();
     const { confirm } = useFeedback();
     const { busy, run } = useAction();
     const navigate = useNavigate();
     const venue = data.venue;
-    const [tab, setTab] = useState<"general" | "members">("general");
+    type Tab = "general" | "images" | "place" | "members";
+    const [tab, setTab] = useState<Tab>("general");
     const [form, setForm] = useState({ name: venue.name, kind: venue.kind ?? "other", description: venue.description ?? "" });
     const [outline, setOutline] = useState<[number, number][]>(venue.outline ?? []);
     const savedPin: [number, number] | null = venue.centerLat != null && venue.centerLng != null ? [venue.centerLat, venue.centerLng] : null;
@@ -75,7 +65,7 @@ export default function VenueSettingsPage() {
     );
 
     return (
-        <Page width="narrow" actions={saveButton}>
+        <Page actions={saveButton}>
             <HeaderStatus>{dirty ? <SaveState state={busy ? "saving" : "dirty"} /> : null}</HeaderStatus>
 
             {hidden && (
@@ -86,13 +76,17 @@ export default function VenueSettingsPage() {
                 </Alert>
             )}
 
-            <Tabs value={tab} onValueChange={v => setTab(v as "general" | "members")} className="gap-6">
+            <Tabs value={tab} onValueChange={v => setTab(v as Tab)} className="gap-6">
                 <TabsList>
                     <TabsTrigger value="general">Chung</TabsTrigger>
-                    <TabsTrigger value="members">Thành viên<Badge variant="outline" className="ml-1">GĐ 2</Badge></TabsTrigger>
+                    <TabsTrigger value="images">Hình ảnh</TabsTrigger>
+                    <TabsTrigger value="place">Vị trí</TabsTrigger>
+                    <TabsTrigger value="members">Thành viên</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="general" className="flex flex-col gap-6">
+                {/* Mỗi tab vừa một màn hình, không phải cuộn: Chung (thông tin và thiết lập ngắn), Hình ảnh, Vị trí (hai bản đồ cao hết màn), Thành viên */}
+                <TabsContent value="general" className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="flex min-w-0 flex-col gap-6">
                     <Section title="Thông tin chung">
                         <div className="grid gap-4">
                             <div className="grid grid-cols-2 gap-4">
@@ -125,31 +119,6 @@ export default function VenueSettingsPage() {
                         </div>
                     </Section>
 
-                    <Section title="Vị trí" flush description="Khách mở bản đồ sẽ thấy chỗ này trước. Tìm địa chỉ hoặc kéo ghim cho đúng cổng chính.">
-                        <LocationPicker value={pin} onChange={setPin} initialQuery={venue.name} />
-                    </Section>
-
-                    <Section title="Vùng bao" description={`${outline.length} góc, bấm lên bản đồ để thêm góc, kéo để sửa.`}
-                        actions={(
-                            <>
-                                <Button variant="outline" size="sm" disabled={!outline.length} onClick={() => setOutline(o => o.slice(0, -1))}><Undo2 />Bỏ góc cuối</Button>
-                                <Button variant="outline" size="sm" disabled={!outline.length} onClick={() => setOutline([])}><X />Xoá vùng bao</Button>
-                            </>
-                        )}>
-                        <div className="relative h-112 overflow-hidden rounded-lg border [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
-                            {/* vẽ lại khi ghim đổi để ghim trên bản đồ vùng bao luôn đúng chỗ */}
-                            <OutlineMap key={pin?.join(",") ?? "none"} value={outline} onChange={setOutline} center={pin ?? undefined} pin={pin} />
-                        </div>
-                    </Section>
-
-                    <Section title="Lối vào chính">
-                        <NotAvailable>Điểm xuất phát mặc định cho khách chưa định vị cần trường dữ liệu mới ở backend.</NotAvailable>
-                    </Section>
-
-                    <Section title="Liên hệ cho khách">
-                        <NotAvailable>Điện thoại và trang web của địa điểm chưa có chỗ lưu ở backend.</NotAvailable>
-                    </Section>
-
                     <div className="divide-y rounded-xl border border-destructive/30">
                         <div className="flex items-center justify-between gap-4 px-6 py-4">
                             <div className="min-w-0">
@@ -174,23 +143,45 @@ export default function VenueSettingsPage() {
                             </Button>
                         </div>
                     </div>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-6">
+                    <EntranceSection venueId={venueId} model={model} />
+
+                    <ContactSection venueId={venueId} />
+                    </div>
+                </TabsContent>
+
+                <TabsContent value="images">
+                    <ImagesSection venueId={venueId} model={model} />
+                </TabsContent>
+
+                <TabsContent value="place" className="grid items-start gap-6 xl:grid-cols-2">
+                    <Section title="Ghim vị trí" flush description="App mở bản đồ phố tại ghim này. Tìm địa chỉ hoặc kéo ghim tới cổng chính.">
+                        <LocationPicker value={pin} onChange={setPin} initialQuery={venue.name} mapClassName="h-[calc(100dvh-278px)] min-h-64" />
+                    </Section>
+
+                    <Section title="Phạm vi địa điểm" description={outline.length ? `${outline.length} góc. Bấm để thêm góc, kéo một góc để sửa.` : "Đường viền khuôn viên, app tô vùng này trên bản đồ phố."}
+                        actions={(
+                            <>
+                                <Button variant="outline" size="sm" disabled={!outline.length} onClick={() => setOutline(o => o.slice(0, -1))}><Undo2 />Bỏ góc cuối</Button>
+                                <Button variant="outline" size="sm" disabled={!outline.length} onClick={() => setOutline([])}><X />Xoá phạm vi</Button>
+                            </>
+                        )}>
+                        <div className="relative h-[calc(100dvh-336px)] min-h-72 overflow-hidden rounded-lg border [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0">
+                            {/* vẽ lại khi ghim đổi để ghim trên bản đồ vùng bao luôn đúng chỗ */}
+                            <OutlineMap key={pin?.join(",") ?? "none"} value={outline} onChange={setOutline} center={pin ?? undefined} pin={pin} />
+                            {outline.length === 0 && (
+                                <p className="pointer-events-none absolute top-3 left-1/2 z-[500] -translate-x-1/2 rounded-full bg-foreground px-3 py-1.5 text-sm font-medium whitespace-nowrap text-background">
+                                    Chưa vẽ phạm vi. Bấm lần lượt từng góc khuôn viên trên bản đồ
+                                </p>
+                            )}
+                        </div>
+                    </Section>
+
                 </TabsContent>
 
                 <TabsContent value="members" className="flex flex-col gap-6">
-                    <NotAvailable>Mời người biên tập, người dán tem và chuyển quyền sở hữu cần API thành viên ở giai đoạn 2.</NotAvailable>
-                    <Section title="Thành viên" flush actions={<Button variant="outline" size="sm" disabled title="Chưa khả dụng"><UserPlus />Mời thành viên</Button>}>
-                        <Table>
-                            <TableHeader className="bg-muted/50">
-                                <TableRow>
-                                    <TableHead className="pl-6">Người dùng</TableHead>
-                                    <TableHead className="pr-6">Vai trò</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                <TableRow><TableCell colSpan={2} className="h-24 text-center text-muted-foreground">Chưa mời ai.</TableCell></TableRow>
-                            </TableBody>
-                        </Table>
-                    </Section>
+                    <MembersSection venueId={venueId} />
                 </TabsContent>
             </Tabs>
 

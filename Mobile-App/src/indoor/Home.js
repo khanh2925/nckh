@@ -8,7 +8,7 @@ import { groups, blocks, areas, highlights } from './catalog';
 import { venuePhotos, terminalPhotos, mapPhotos, journeyPhotos } from './scenes';
 import BannerPhoto from './JourneyArt';
 import { border, surface, signColor, mapColor } from './palette';
-import { journeysOf, minutesOf, doneCount } from './journeys';
+import { journeysOf, minutesOf, doneCount, stepsFor } from './journeys';
 
 function Mark() {
   return (
@@ -96,14 +96,15 @@ export function Shortcuts({ items, choose, legend = false }) {
   );
 }
 
-function Journeys({ site, done, open }) {
+export function Journeys({ site, done, open, answers = {} }) {
   return (
     <View style={{ gap: 10 }}>
       {journeysOf(site.key).map((j) => {
-        const n = doneCount(j, done),
-          total = j.steps.length;
+        const answer = answers[j.key];
+        const n = doneCount(j, done, answer),
+          total = stepsFor(j, answer).length;
         return (
-          <Tap key={j.key} onPress={() => open(j.key)} label={j.title} style={styles.banner}>
+          <Tap key={j.key} onPress={() => open(j.key, site)} label={j.title} style={styles.banner}>
             <View style={{ flex: 1, paddingLeft: 16, paddingRight: 6, paddingVertical: 12, gap: 4 }}>
               <View style={[ui.row, { gap: 6 }]}>
                 <Text style={[ui.label, { color: ink, fontSize: 17, fontWeight: '700', flexShrink: 1 }]}>
@@ -116,7 +117,7 @@ function Journeys({ site, done, open }) {
                   ? `Đã xong cả ${total} bước`
                   : n
                     ? `Đã xong ${n} trên ${total} bước`
-                    : `${total} bước, khoảng ${minutesOf(j)} phút`}
+                    : `${total} bước, khoảng ${minutesOf(j, answer)} phút`}
               </Text>
             </View>
             <BannerPhoto source={journeyPhotos[j.key]} />
@@ -224,9 +225,9 @@ export default function Home({ app }) {
           paddingHorizontal: compact ? 16 : 20,
         }}
       >
-        <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
+        <SearchBar site={site} openSearch={() => choose()} qr={() => app.go('scan')} />
         <Text style={[ui.head, { marginTop: gap, marginBottom: 10 }]}>Quy trình</Text>
-        <Journeys site={site} done={journeyDone} open={openJourney} />
+        <Journeys site={site} done={journeyDone} open={openJourney} answers={app.journeyAnswers} />
         <View style={[ui.between, { marginTop: gap, minHeight: 32, marginBottom: 8 }]}>
           <Text style={ui.head}>{groups[site.primary][0]}</Text>
           {list.length > 8 && (

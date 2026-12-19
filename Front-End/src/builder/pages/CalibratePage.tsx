@@ -244,7 +244,7 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                         );
                     })}
                 </nav>
-                <ol aria-label="Các bước" className="ml-auto flex shrink-0 items-center gap-1 text-[13px]">
+                <ol aria-label="Các bước" className="ml-auto flex shrink-0 items-center gap-1 text-sm">
                     {STEPS.map((label, i) => (
                         <li key={label} aria-current={i === step ? "step" : undefined} className="flex items-center gap-1">
                             {i > 0 && <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />}
@@ -277,7 +277,7 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
                             <button type="button" onClick={pickFile}
                                 className={`flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-center outline-none transition-colors focus-visible:border-primary ${dragging ? "border-primary bg-primary/[.05]" : "border-border bg-muted/30 hover:border-primary/50 hover:bg-primary/[.03]"}`}>
                                 <Upload className={`size-7 stroke-[1.5] ${dragging ? "text-primary" : "text-muted-foreground"}`} aria-hidden="true" />
-                                <span className="text-base font-medium">{dragging ? "Thả tệp để tải lên" : "Kéo thả bản vẽ vào đây"}</span>
+                                <span className="text-sm font-medium">{dragging ? "Thả tệp để tải lên" : "Kéo thả bản vẽ vào đây"}</span>
                                 <span className="text-sm text-muted-foreground">hoặc</span>
                                 <span className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">Chọn tệp trên máy</span>
                             </button>
@@ -358,7 +358,7 @@ function Calibrator({ floor, floors, onFloor, busy, model, save, toast, confirm,
             {/* Phải: kết quả căn chỉnh (chỉ khi đã có bản vẽ) */}
             {(source || floor.plan) && <aside aria-label="Kết quả" className="flex w-80 shrink-0 flex-col border-l bg-background">
                 <div className="border-b p-4">
-                    <h2 className="text-base font-semibold">Kết quả</h2>
+                    <h2 className="text-sm font-semibold">Kết quả</h2>
                     <p className="mt-1 text-xs text-muted-foreground">{multiBuilding ? `${buildingCode(floor.buildingId)}, ` : ""}{floor.name}</p>
                 </div>
                 {source ? (

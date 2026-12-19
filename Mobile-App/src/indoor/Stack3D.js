@@ -532,7 +532,7 @@ export default function Stack3D({ building, level, route, onFocus }) {
         </View>
         {!used && !short && (
           <View pointerEvents="none" style={styles.hint}>
-            <Text style={styles.hintText}>Kéo để xoay · Vuốt dọc để đổi tầng</Text>
+            <Text style={styles.hintText}>Kéo để xoay, vuốt dọc để đổi tầng</Text>
           </View>
         )}
       </View>

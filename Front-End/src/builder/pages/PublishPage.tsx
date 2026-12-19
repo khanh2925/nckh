@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import QRCode from "qrcode";
 import { analyzeVenue } from "@indoor-map/core";
-import { Building2, CircleAlert, CircleCheck, Copy, Download, EyeOff, Info, Layers, MapPin, Spline, TriangleAlert } from "lucide-react";
+import { Building2, CircleAlert, CircleCheck, Copy, Download, EyeOff, Layers, MapPin, Spline, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { venueApi } from "../../console/api";
 import { Page, Section, Stat } from "../../console/page";
 import { useAction, useFeedback } from "../../console/ui";
 import { useWorkspace } from "../Workspace";
+import { ReleaseHistory } from "./DiffPage";
 
 type Level = "block" | "warn" | "ok";
 interface Check {
@@ -199,15 +200,7 @@ export default function PublishPage() {
                         )}
                     </Section>
 
-                    <Section title="Lịch sử phát hành">
-                        <Alert>
-                            <Info />
-                            <AlertTitle>Chưa khả dụng</AlertTitle>
-                            <AlertDescription>
-                                Backend chưa lưu phiên bản.{data.venue.updatedAt ? ` Lần lưu gần nhất ${new Date(data.venue.updatedAt).toLocaleString("vi-VN")}.` : ""}
-                            </AlertDescription>
-                        </Alert>
-                    </Section>
+                    <ReleaseHistory />
                 </div>
             </div>
         </Page>

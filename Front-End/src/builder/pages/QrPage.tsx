@@ -282,7 +282,7 @@ export default function QrPage() {
                         <>
                             <div className="border-b p-4">
                                 <div className="flex items-center gap-2">
-                                    <h2 className="min-w-0 truncate text-base font-semibold">{currentId}</h2>
+                                    <h2 className="min-w-0 truncate text-sm font-semibold">{currentId}</h2>
                                     {status && <StatusBadge status={status} />}
                                 </div>
                                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -302,7 +302,7 @@ export default function QrPage() {
                                         <div className="flex h-7 items-center justify-center bg-foreground text-xs font-medium text-background">Quét để xem bản đồ</div>
                                         <div className="mx-auto mt-3 mb-1 size-28 [&_svg]:block [&_svg]:size-full" dangerouslySetInnerHTML={svg?.id === currentId ? { __html: svg.svg } : undefined} />
                                         <figcaption className="px-3 pb-3">
-                                            <p className="text-base font-semibold">{currentId}</p>
+                                            <p className="text-sm font-semibold">{currentId}</p>
                                             <p className="text-xs text-muted-foreground">{qrPlaceText(model, currentNode)}</p>
                                         </figcaption>
                                     </figure>

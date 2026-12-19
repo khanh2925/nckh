@@ -26,7 +26,7 @@ export default function JourneyMap({ model, plan, start, stepIndex, onSelectStep
     const [picked, setPicked] = useState<number | null>(null);
     const floorId = (stepFloor && floors.includes(stepFloor) ? stepFloor : null) ?? (picked && floors.includes(picked) ? picked : floors[0]);
     if (!floorId) return null;
-    const walk = plan && !plan.error ? `${formatMeters(plan.distance)} · ${Math.max(1, Math.round(plan.walkSeconds / 60))} phút đi bộ` : null;
+    const walk = plan && !plan.error ? `${formatMeters(plan.distance)}, ${Math.max(1, Math.round(plan.walkSeconds / 60))} phút đi bộ` : null;
 
     return (
         <div className={`${className} overflow-hidden bg-paper [&_.cb-map]:absolute [&_.cb-map]:inset-0 [&_.cb-map]:min-h-0`}>
@@ -43,7 +43,7 @@ export default function JourneyMap({ model, plan, start, stepIndex, onSelectStep
                     ))}
                 </div>
             )}
-            {walk && <span className="absolute bottom-3 left-3 z-[800] rounded-full bg-foreground px-3.5 py-1.5 text-[13px] font-semibold text-background">{walk}</span>}
+            {walk && <span className="absolute bottom-3 left-3 z-[800] rounded-full bg-foreground px-3.5 py-1.5 text-sm font-semibold text-background">{walk}</span>}
         </div>
     );
 }
@@ -82,7 +82,8 @@ function RouteLayer({ map, plan, start, floorId, stepIndex, onSelectStep }: {
             g.addLayer(m);
             if (stepIndex == null || stepIndex === i) bounds.push(L.latLng(s.place.lat, s.place.lng));
         });
-        if (bounds.length) map.fitBounds(L.latLngBounds(bounds).pad(.25), { animate: true, maxZoom: 20 });
+        // Chỉ có một điểm (chưa có bước nào chọn nơi đến) thì giữ nguyên khung cả tầng, không phóng vào một chấm
+        if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds).pad(.25), { animate: true, maxZoom: 22 });
         return () => {
             g.remove();
         };

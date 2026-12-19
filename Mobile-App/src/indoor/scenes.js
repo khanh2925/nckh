@@ -32,6 +32,7 @@ export const journeyPhotos = {
   arrive: stepPhotos.baggage,
   visit: stepPhotos.clinic,
   firstday: require('../../assets/places/student.jpg'),
+  recheck: stepPhotos.pharmacy,
 };
 
 export const mapPhotos = {

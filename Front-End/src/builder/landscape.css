@@ -1,0 +1,164 @@
+/* Biểu mẫu xác thực một cột trên nền sơ đồ ngày/đêm. */
+.im-auth {
+    --auth-label: clamp(.9375rem, .78rem + .26vw, 1.0625rem);
+    --auth-text: clamp(1rem, .82rem + .25vw, 1.125rem);
+    --auth-small: clamp(.875rem, .75rem + .22vw, 1rem);
+    --auth-control: clamp(3rem, 2.15rem + 1.15vw, 3.625rem);
+    --auth-gap: clamp(1.25rem, 3.2svh, 2rem);
+    --night: 0;
+    --ink: #153450;
+    --subtle: #435c70;
+    --link: #064fac;
+    --glass: rgb(244 252 255 / 61%);
+    --field: rgb(255 255 255 / 65%);
+    --line: rgb(255 255 255 / 90%);
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    min-height: 100svh;
+    padding: clamp(5rem, 10svh, 7rem) 1.25rem;
+    background: #c3e7ee;
+    color: var(--ink);
+}
+.im-auth:has(.im-lamp) {
+    --night: 1;
+    --ink: #f2f9ff;
+    --subtle: #bfd3e3;
+    --link: #99d7ff;
+    --glass: rgb(8 28 52 / 84%);
+    --field: rgb(13 41 66 / 90%);
+    --line: rgb(187 223 255 / 32%);
+    --muted-foreground: #bfd3e3;
+    --destructive: #ffaba8;
+}
+.im-landscape {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse at 18% 10%, #ffffffd9, transparent 45%),
+        linear-gradient(145deg, #dcece8 0%, #f4f8f4 48%, #c9dfda 100%);
+}
+.im-landscape::before, .im-landscape::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+}
+.im-landscape::before {
+    background: radial-gradient(ellipse at 12% 10%, #193e5c, transparent 65%), linear-gradient(140deg, #0c2037, #061428);
+    opacity: var(--night); transition: opacity .85s;
+}
+.im-landscape::after {
+    background: url("./blueprint.svg") center/cover no-repeat;
+    opacity: calc(.5 - var(--night) * .28);
+    mask-image: linear-gradient(140deg, #000d, #000 32%, #0009 65%, #000);
+    filter: saturate(.88) contrast(1.08);
+    transition: opacity .7s;
+}
+.im-auth-nav {
+    position: absolute; inset: 0 0 auto; padding: clamp(1rem, 3svh, 2.25rem) clamp(1rem, 3.5vw, 4rem);
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+}
+.im-brand, .im-guest { display: inline-flex; align-items: center; gap: .625rem; min-height: 2.75rem; }
+.im-brand { font-size: clamp(1.125rem, 1.45vw, 1.375rem); letter-spacing: -.035em; font-weight: 700; }
+.im-brand > span { width: 1.85em; height: auto; aspect-ratio: 1; }
+.im-guest { font-size: var(--auth-small); font-weight: 500; }
+.im-guest:hover { text-decoration: underline; text-underline-offset: .25em; }
+.im-auth-main {
+    width: min(100%, clamp(33rem, 40vw, 39rem));
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 1.875rem;
+    padding: clamp(2.5rem, 6.5svh, 4.5rem) clamp(2.5rem, 3.75vw, 4rem);
+    background: var(--glass);
+    box-shadow: 0 24px 76px #0a385532, 0 6px 20px #0a385513, inset 0 1px #ffffff55;
+    -webkit-backdrop-filter: blur(26px) saturate(125%);
+    backdrop-filter: blur(26px) saturate(125%);
+    transition: background-color .65s, border-color .65s;
+    overflow: hidden;
+}
+.im-auth .auth-card { min-width: 0; overflow-wrap: anywhere; }
+.im-auth h1 { color: var(--ink); font-size: clamp(1.875rem, 1.1rem + 1.35vw, 2.625rem); line-height: 1.25; text-align: center; }
+.im-login { gap: var(--auth-gap); }
+.im-credentials { gap: clamp(1.125rem, 2.8svh, 1.75rem); grid-template-columns: minmax(0,1fr); }
+.im-credentials > div { grid-template-columns: minmax(0,1fr); gap: .55rem; }
+.im-credentials > div > .flex { flex-wrap: wrap; gap: .25rem .625rem; }
+.im-auth [data-slot=label] { font-size: var(--auth-label); line-height: 1.45; color: var(--ink); }
+.im-auth .im-forgot, .im-login > p { font-size: var(--auth-small); line-height: 1.5; }
+.im-auth .auth-card a { color: var(--link); }
+.im-auth .auth-card .text-muted-foreground { color: var(--subtle); }
+:root:has(.cb-root) .im-auth .auth-card :is([data-slot=input], [data-slot=button].auth-submit) {
+    height: var(--auth-control);
+    font-size: var(--auth-text);
+    border-radius: .825rem;
+    padding-inline: 1rem;
+}
+:root:has(.cb-root) .im-auth .auth-card [data-slot=input]:not([aria-invalid=true]) {
+    background: var(--field);
+    border-color: var(--line);
+    color: var(--ink);
+    box-shadow: 0 3px 10px #0b2f4d08;
+    transition: background-color .55s, border-color .25s, box-shadow .2s;
+}
+:root:has(.cb-root) .im-auth .auth-card [data-slot=input]:focus-visible {
+    border-color: #398bf1;
+    box-shadow: 0 0 0 3px #398bf136;
+}
+:root:has(.cb-root) .im-auth .auth-card [data-slot=input].pr-11 { padding-right: 3.25rem; }
+.im-login .auth-submit svg { width: 1.15em; height: 1.15em; transition: transform .18s; }
+.im-login .auth-submit:hover:not(:disabled) svg { transform: translateX(.2rem); }
+.im-auth:has(.im-lamp) .auth-card [data-slot=input]::placeholder { color: var(--subtle); }
+:root:has(.cb-root) .im-auth:has(.im-lamp) .auth-card [data-slot=input][aria-invalid=true] {
+    background: #361e35;
+    color: var(--ink);
+}
+.im-auth button[aria-controls=pw] svg { width: 1.2rem; height: 1.2rem; }
+.im-login button[aria-controls=pw] { overflow: visible; }
+.im-login button[aria-pressed=true]:hover { background: transparent; }
+.im-lamp {
+    display: block; position: relative; width: 2rem; height: 2rem; pointer-events: none;
+    --angle: 180deg; --reach: min(115vw, 54rem);
+}
+.im-lamp > span { position: absolute; }
+.im-login button[aria-controls=pw] .im-lamp > svg {
+    position: absolute; inset: 0; width: 100%; height: 100%; color: #fff1b6; fill: #182f44;
+    transform: rotate(calc(var(--angle) + 90deg)); filter: drop-shadow(0 0 6px #ffdf9670);
+}
+.im-lamp > span {
+    width: var(--reach); height: calc(var(--reach) * .39); top: 50%; left: 50%; transform-origin: 0 50%;
+    transform: translateY(-50%) rotate(var(--angle)) translateX(12px);
+    filter: blur(8px);
+}
+.im-lamp > span::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, #ffe39cb3, #ffda8b52 38%, transparent 95%);
+    clip-path: polygon(0 48%, 100% 0, 100% 100%, 0 52%);
+    mask-image: linear-gradient(to right, #000, transparent);
+}
+.im-compass {
+    position: absolute; right: .5rem; top: calc(1.45 * var(--auth-label) + .55rem);
+    display: grid; place-items: center; width: 2.35rem; aspect-ratio: 1;
+    border: 1px solid #a5ddff78; border-radius: 50%; color: #c9edff; background: #173a55;
+    transform: translateY(-115%); opacity: 0; pointer-events: none; transition: opacity .3s;
+}
+.im-compass svg { width: 56%; height: 56%; fill: currentColor; transform: rotate(calc(var(--look, -45deg) + 45deg)); }
+.im-login:has(.im-lamp) .im-compass { opacity: .82; }
+.im-login:has(.im-lamp) .im-lit { opacity: 1; color: #ffedac; box-shadow: 0 0 12px #ffdc8152; }
+
+@media (max-width: 36rem) {
+    .im-auth { padding-inline: clamp(.75rem, 4vw, 1.25rem); }
+    .im-auth-nav { padding: .875rem 1.125rem; }
+    .im-brand { font-size: 1rem; gap: .45rem; }
+    .im-guest { gap: .4rem; font-size: .875rem; }
+    .im-auth-main { border-radius: 1.5rem; padding: clamp(1.75rem, 5svh, 2.5rem) clamp(1rem, 5.5vw, 2.25rem); }
+    .im-compass { width: 2rem; }
+}
+@media (max-height: 43rem) {
+    .im-auth { --auth-gap: 1.125rem; --auth-control: 3rem; padding-block: 4.5rem; }
+    .im-auth-nav { padding-block: .75rem; }
+    .im-auth-main { padding-block: 1.5rem; }
+    .im-credentials { gap: 1rem; }
+}
+@media (max-width: 22rem) {
+    .im-auth-nav { padding-inline: .875rem; }
+    .im-guest svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .im-auth *, .im-auth ::before, .im-auth ::after { transition: none !important; animation: none !important; }
+}

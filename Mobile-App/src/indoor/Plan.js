@@ -117,6 +117,9 @@ export default function Plan({
   track,
   transfer,
   step,
+  user = undefined,
+  trail = undefined,
+  pin = undefined,
   onSelect,
   neighbors,
   onBuilding,
@@ -137,10 +140,14 @@ export default function Plan({
   );
   const fit = track?.length && !campus ? frame(track, Math.max(100, width - 64), height - 32) : base;
   const follow = step && !campus && !ground && fit.s < base.s * 1.4;
-  const focus = campus ? base : follow ? step : (!track && selected) || fit;
+  // Đang mô phỏng đi bộ: bản đồ bám theo chấm người đi, phóng cỡ 6 đến 12 px mỗi mét.
+  const chase = user && !campus;
+  const focus = campus ? base : chase ? user : follow ? step : (!track && selected) || fit;
   const unit = campus
     ? Math.min((width - 44) / 1960, Math.max(60, height - 62) / 1977)
-    : follow
+    : chase
+      ? clamp(base.s * 2.3, 6 * floor.mpp, 12 * floor.mpp)
+      : follow
       ? base.s * 2.3
       : track
         ? Math.min(fit.s, base.s * (ground ? 1.32 : 2.4))
@@ -161,6 +168,8 @@ export default function Plan({
   const far = !campus && !onCampus && near.length > 0 && pan.z < 0.5;
   const x = width / 2 - (campus ? 0 : rail ? 16 : track ? 18 : 0) - focus.x * scale + pan.x,
     y = height / 2 - focus.y * scale + pan.y;
+  // Đang đặt chỗ đứng: báo ra toạ độ bản vẽ nằm dưới dấu ngắm giữa khung.
+  if (pin) pin.current = { x: (width / 2 - x) / scale, y: (height / 2 - y) / scale };
   const drag = useRef(null);
   const latest = useRef(pan);
   React.useEffect(() => {
@@ -356,7 +365,24 @@ export default function Plan({
                 strokeWidth={w}
               />
             ))}
-          {track && <Direction track={track} scale={scale} x={x} y={y} />}
+          {trail && (
+            <Polyline
+              points={trail.map((p) => p.x * scale + x + ',' + (p.y * scale + y)).join(' ')}
+              stroke="#B4BEC8"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="none"
+              strokeWidth={5}
+            />
+          )}
+          {track && !user && <Direction track={track} scale={scale} x={x} y={y} />}
+          {user && (
+            <G transform={`translate(${user.x * scale + x} ${user.y * scale + y})`}>
+              <Path d="M0 0 L30 -17 A34 34 0 0 1 30 17 Z" transform={`rotate(${user.angle})`} fill={brand} opacity={0.22} />
+              <Circle r={12} fill="#fff" />
+              <Circle r={8.5} fill={brand} />
+            </G>
+          )}
           {step && (
             <Circle cx={step.x * scale + x} cy={step.y * scale + y} r={15} fill={brand} opacity={0.2} />
           )}
@@ -609,6 +635,11 @@ export default function Plan({
             zIndex: 2,
           }}
         />
+      )}
+      {pin && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: width / 2 - 22, top: height / 2 - 41, zIndex: 4 }}>
+          <Icon name="map-pin" size={44} color={brand} filled />
+        </View>
       )}
       {campus && (
         <Text style={{ position: 'absolute', left: 10, bottom: 6, fontSize: 10, color: '#5f7380' }}>

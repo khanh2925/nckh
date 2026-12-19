@@ -30,9 +30,8 @@ const LandmarksPage = lazy(() => import("../builder/pages/SimplePages").then(m =
 const StatsPage = lazy(() => import("../builder/pages/SimplePages").then(m => ({ default: m.StatsPage })));
 const AdminDashboard = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminDashboard })));
 const AdminLayout = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminLayout })));
-const AdminLogs = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminLogs })));
 const AdminReview = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminReview })));
-const AdminSettings = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminSettings })));
+const AdminSettings = lazy(() => import("../admin/AdminSystem").then(m => ({ default: m.AdminSettings })));
 const AdminTemplates = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminTemplates })));
 const AdminUsers = lazy(() => import("../admin/AdminPages").then(m => ({ default: m.AdminUsers })));
 
@@ -75,7 +74,7 @@ export default function consoleRoutes() {
                 <Route path="users" element={<AdminUsers />} />
                 <Route path="templates" element={<AdminTemplates />} />
                 <Route path="settings" element={<AdminSettings />} />
-                <Route path="logs" element={<AdminLogs />} />
+                <Route path="logs" element={<Navigate to="/admin/settings?tab=logs" replace />} />
             </Route>
         </>
     );

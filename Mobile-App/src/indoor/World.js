@@ -326,7 +326,7 @@ export default function World({ app }) {
         <Square
           name="qr"
           label="Quét mã QR"
-          onPress={() => app.setPanel('qr')}
+          onPress={() => app.go('scan')}
           style={[styles.float, { width: 52 }]}
           color={ink}
         />

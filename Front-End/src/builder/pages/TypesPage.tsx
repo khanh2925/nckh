@@ -17,6 +17,7 @@ import { catalogApi, locationApi } from "../../console/api";
 import { Page } from "../../console/page";
 import { COLORS, ICONS, useAction, useFeedback } from "../../console/ui";
 import { useWorkspace } from "../Workspace";
+import AppHomeTab from "./AppHomeTab";
 
 const GROUPS = ["gate", "procedure", "food", "service", "restroom", "transport", "health", "study", "office", "leisure"];
 /** Tên các màu marker (màu dữ liệu, cùng thứ tự với COLORS trong console/ui) */
@@ -49,7 +50,7 @@ export default function TypesPage() {
     const { venueId, data, model, reload } = useWorkspace();
     const { confirm } = useFeedback();
     const { busy, run } = useAction();
-    const [tab, setTab] = useState<"types" | "facilities">("types");
+    const [tab, setTab] = useState<"types" | "facilities" | "app">("types");
     const [form, setForm] = useState<Partial<LocationTypeDto> | null>(null);
     const [facilityName, setFacilityName] = useState("");
     const [editingFacility, setEditingFacility] = useState<FacilityDto | null>(null);
@@ -132,10 +133,11 @@ export default function TypesPage() {
 
     return (
         <Page actions={actions}>
-            <Tabs value={tab} onValueChange={v => setTab(v as "types" | "facilities")} className="gap-6">
+            <Tabs value={tab} onValueChange={v => setTab(v as "types" | "facilities" | "app")} className="gap-6">
                 <TabsList>
                     <TabsTrigger value="types">Loại điểm<span className="text-muted-foreground tabular-nums">{types.length}</span></TabsTrigger>
                     <TabsTrigger value="facilities">Tiện ích<span className="text-muted-foreground tabular-nums">{data.facilities.length}</span></TabsTrigger>
+                    <TabsTrigger value="app">Trên app</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="types" className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -184,7 +186,7 @@ export default function TypesPage() {
                                 <div className="flex items-center gap-3 border-b p-4">
                                     <TypeTile color={form.color} icon={form.icon} />
                                     <div className="min-w-0">
-                                        <h2 className="truncate text-base font-semibold">{form.id ? form.name : "Loại mới"}</h2>
+                                        <h2 className="truncate text-sm font-semibold">{form.id ? form.name : "Loại mới"}</h2>
                                         {form.id && <p className="text-xs text-muted-foreground">{counts.get(form.code ?? "") ?? 0} điểm</p>}
                                     </div>
                                 </div>
@@ -285,7 +287,7 @@ export default function TypesPage() {
 
                     <aside className="overflow-hidden rounded-xl border bg-card">
                         <form onSubmit={e => void saveFacility(e)}>
-                            <div className="border-b p-4"><h2 className="text-base font-semibold">{editingFacility ? "Đổi tên tiện ích" : "Thêm tiện ích"}</h2></div>
+                            <div className="border-b p-4"><h2 className="text-sm font-semibold">{editingFacility ? "Đổi tên tiện ích" : "Thêm tiện ích"}</h2></div>
                             <div className="grid gap-2 p-4">
                                 <Label htmlFor="fac-name">Tên</Label>
                                 <Input id="fac-name" required placeholder="Wi-Fi miễn phí" value={editingFacility?.name ?? facilityName}
@@ -298,6 +300,7 @@ export default function TypesPage() {
                         </form>
                     </aside>
                 </TabsContent>
+                <TabsContent value="app"><AppHomeTab /></TabsContent>
             </Tabs>
 
             <Dialog open={removing !== null} onOpenChange={open => !open && setRemoving(null)}>

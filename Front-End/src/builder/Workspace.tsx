@@ -122,16 +122,18 @@ export function useWorkspace(): WorkspaceState {
     return value;
 }
 
-// Menu theo use case của Quản trị địa điểm (sơ đồ use case tổng quát): 4 bước dựng bản đồ đánh số, rồi Dẫn đường, Thiết lập
+// Menu theo use case của Quản trị địa điểm (sơ đồ use case tổng quát): 5 bước dựng bản đồ đánh số, rồi Dẫn đường, Thiết lập
 const STEPS: [string, string, (d: WorkspaceData) => boolean, { to: string; label: string }[]?][] = [
     ["buildings", "Mặt bằng", d => d.floors.length > 0 && d.floors.every(f => !!f.plan), [{ to: "plan", label: "Căn bản vẽ" }]],
     ["zones", "Vùng", d => d.zones.length > 0],
     ["editor", "Điểm quan tâm", d => d.locations.length > 0, [{ to: "import", label: "Nhập từ tệp" }]],
-    ["walkways", "Lối đi", d => d.walkways.nodes.length > 1, [{ to: "test", label: "Thử chỉ đường" }]]
+    ["walkways", "Lối đi", d => d.walkways.nodes.length > 1, [{ to: "test", label: "Thử chỉ đường" }]],
+    // Bước cuối của việc dựng bản đồ: luôn nằm trên thanh bên, đánh dấu xong khi địa điểm đang công khai
+    ["publish", "Xuất bản", d => d.venue.status === "PUBLISHED"]
 ];
 const GUIDE: [string, string, LucideIcon][] = [["journeys", "Quy trình", Waypoints], ["qr", "Mã QR định vị", QrCode]];
 const SETUP: [string, string, LucideIcon, { to: string; label: string }[]?][] = [
-    ["types", "Loại địa điểm", Tags], ["settings", "Thông tin địa điểm", Info, [{ to: "publish", label: "Xuất bản" }]]
+    ["types", "Loại địa điểm", Tags], ["settings", "Thông tin địa điểm", Info]
 ];
 const LABEL: Record<string, string> = {
     ...Object.fromEntries([...STEPS, ...GUIDE, ...SETUP].map(([path, label]) => [path, label])),

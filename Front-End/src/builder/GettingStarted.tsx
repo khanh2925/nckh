@@ -44,7 +44,7 @@ export default function GettingStarted() {
                             <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${s.done ? "bg-foreground text-background" : isNext ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>
                                 {s.done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
                             </span>
-                            <span className={`min-w-0 truncate text-[13px] ${s.done ? "text-muted-foreground" : isNext ? "font-semibold text-primary" : ""}`}>{s.title}</span>
+                            <span className={`min-w-0 truncate text-sm ${s.done ? "text-muted-foreground" : isNext ? "font-semibold text-primary" : ""}`}>{s.title}</span>
                         </>
                     );
                     const cls = `flex h-12 items-center gap-2 border-l px-3 first:border-l-0 ${isNext ? "bg-blue-50/60" : ""}`;

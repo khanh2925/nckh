@@ -68,7 +68,11 @@ export function LocationPicker({ value, onChange, initialQuery = "", mapClassNam
         L.tileLayer(TILE, { maxZoom: 22, maxNativeZoom: 19, attribution: "&copy; OpenStreetMap" }).addTo(map);
         map.on("click", e => changeRef.current([e.latlng.lat, e.latlng.lng]));
         mapRef.current = map;
+        // Cột nội dung đổi kích thước cả khi thu thanh bên và khi xoay máy.
+        const observer = new ResizeObserver(() => map.invalidateSize({ animate: false }));
+        observer.observe(box.current);
         return () => {
+            observer.disconnect();
             map.stop();
             map.remove();
             marker.current = null;
@@ -144,17 +148,17 @@ export function LocationPicker({ value, onChange, initialQuery = "", mapClassNam
             <div className="absolute top-3 right-3 left-3 z-[800] flex flex-col gap-1">
                 {/* không dùng <form>: picker nằm trong form của trang, form lồng nhau không hợp lệ */}
                 <div className="flex gap-2" role="search">
-                    <div className="relative flex-1">
+                    <div className="relative min-w-0 flex-1">
                         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input value={query} onChange={e => { setQuery(e.target.value); setResults(null); }} placeholder="Tìm địa chỉ hoặc tên toà nhà"
                             aria-label="Tìm địa chỉ" className="bg-background pl-9 shadow-sm"
                             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void search(); } }} />
                     </div>
-                    <Button type="button" disabled={searching || query.trim().length < 3} className="shadow-sm" onClick={() => void search()}>
-                        {searching ? <LoaderCircle className="animate-spin" /> : <Search />}Tìm
+                    <Button type="button" aria-label="Tìm" disabled={searching || query.trim().length < 3} className="shadow-sm" onClick={() => void search()}>
+                        {searching ? <LoaderCircle className="animate-spin" /> : <Search />}<span className="im-search-label">Tìm</span>
                     </Button>
-                    <Button type="button" variant="outline" className="bg-background shadow-sm" disabled={locating} onClick={locate}>
-                        {locating ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}Vị trí của tôi
+                    <Button type="button" variant="outline" aria-label="Vị trí của tôi" title="Vị trí của tôi" className="bg-background shadow-sm" disabled={locating} onClick={locate}>
+                        {locating ? <LoaderCircle className="animate-spin" /> : <LocateFixed />}<span className="im-search-label">Vị trí của tôi</span>
                     </Button>
                 </div>
                 {results && (
@@ -176,10 +180,10 @@ export function LocationPicker({ value, onChange, initialQuery = "", mapClassNam
                 )}
                 {error && <p role="alert" className="self-start rounded-md bg-background px-3 py-1.5 text-xs text-destructive shadow-sm">{error}</p>}
             </div>
-            <div className="absolute bottom-3 left-3 z-[800] rounded-lg border bg-background px-3 py-1.5 shadow-sm">
+            <div className="im-location-note absolute bottom-3 left-3 z-[800] rounded-lg border bg-background px-3 py-1.5 shadow-sm">
                 {value
-                    ? <><p className="text-xs text-muted-foreground">Đã chấm vị trí, kéo ghim để chỉnh</p><p className="text-sm font-medium tabular-nums">{value[0].toFixed(6)}, {value[1].toFixed(6)}</p></>
-                    : <p className="text-sm text-muted-foreground">Tìm địa chỉ, hoặc bấm lên bản đồ để chấm vị trí</p>}
+                    ? <><p className="text-xs text-muted-foreground">Kéo ghim để chỉnh vị trí</p><p className="text-sm font-medium tabular-nums">{value[0].toFixed(6)}, {value[1].toFixed(6)}</p></>
+                    : <p className="text-sm text-muted-foreground">Tìm địa chỉ hoặc chọn trên bản đồ</p>}
             </div>
         </div>
     );

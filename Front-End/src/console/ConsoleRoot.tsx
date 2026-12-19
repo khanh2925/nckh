@@ -2,10 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ChevronRight, CircleCheck, Copy, MonitorSmartphone } from "lucide-react";
 import type { VenueDto } from "@indoor-map/core";
-import "@fontsource/be-vietnam-pro/400.css";
-import "@fontsource/be-vietnam-pro/500.css";
-import "@fontsource/be-vietnam-pro/600.css";
-import "@fontsource/be-vietnam-pro/700.css";
 import "./app.css";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,8 +10,8 @@ import { AuthProvider, useAuth } from "./auth";
 import { BrandMark } from "./Shell";
 import { FeedbackProvider } from "./ui";
 
-// Builder và Admin cần màn hình rộng (vẽ mặt bằng, lối đi). Dưới ngưỡng này hiện màn "Mở Builder trên máy tính";
-// đăng nhập, đăng ký, quên mật khẩu vẫn dùng được trên điện thoại.
+// Trình biên tập mặt bằng, lối đi và các trang quản trị cần màn hình rộng.
+// Tạo địa điểm và xác thực vẫn dùng được trên điện thoại.
 const NARROW = "(max-width: 899px)";
 
 function subscribe(onChange: () => void) {
@@ -33,6 +29,7 @@ function initials(name?: string) {
 
 function PhoneBlock() {
     const { user } = useAuth();
+    const { pathname } = useLocation();
     const [venues, setVenues] = useState<VenueDto[] | null>(null);
     const [copied, setCopied] = useState<"ok" | "err" | null>(null);
     useEffect(() => {
@@ -54,8 +51,8 @@ function PhoneBlock() {
     return (
         <div className="flex min-h-svh flex-col bg-background">
             <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                <Link to="/" aria-label="Indoor Map, mở bản đồ cho khách"><BrandMark /></Link>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">Indoor Map</span>
+                <Link to="/" aria-label="Maps-In-doors, mở bản đồ cho khách"><BrandMark /></Link>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">Maps-In-doors</span>
                 {user && (
                     <span role="img" aria-label={user.fullName} className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-medium">
                         {initials(user.fullName)}
@@ -63,10 +60,13 @@ function PhoneBlock() {
                 )}
             </header>
             <main className="flex flex-1 flex-col gap-6 p-4">
+                {/^\/builder(?:\/|$)/.test(pathname) && (
+                    <Button asChild className="h-11"><Link to="/builder/new">Tạo địa điểm</Link></Button>
+                )}
                 <section aria-labelledby="pb-t" className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-8 text-center">
                     <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-7 [&_svg]:stroke-[1.5]"><MonitorSmartphone className="size-6" /></span>
                     <div className="space-y-1">
-                        <h1 id="pb-t" className="text-lg font-semibold">Mở Builder trên máy tính</h1>
+                        <h1 id="pb-t" className="text-lg font-semibold">Chỉnh sửa bản đồ trên máy tính</h1>
                         <p className="text-sm text-muted-foreground">Builder cần màn hình rộng từ 900 px để vẽ mặt bằng và lối đi.</p>
                     </div>
                 </section>
@@ -117,7 +117,8 @@ function Gate() {
     const { pathname } = useLocation();
     const { user } = useAuth();
     const narrow = useSyncExternalStore(subscribe, isNarrow, () => false);
-    const wide = /^\/(builder|admin)(\/|$)/.test(pathname);
+    const creating = /^\/builder\/new\/?$/i.test(pathname);
+    const wide = !creating && /^\/(builder|admin)(\/|$)/i.test(pathname);
     // chưa đăng nhập: để RequireAuth đưa về trang đăng nhập (dùng được trên điện thoại)
     return narrow && wide && user ? <PhoneBlock /> : <Outlet />;
 }

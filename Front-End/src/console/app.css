@@ -46,7 +46,7 @@
 }
 
 @theme inline {
-    --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+    --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
     --radius-lg: var(--radius);
@@ -91,7 +91,11 @@
     /* Vùng nội dung là một lớp xếp chồng riêng: bản đồ Leaflet (z 400–1000) và nút nổi không đè lên hộp thoại, menu (portal ở <body>) */
     [data-slot="sidebar-inset"], .cb-root .leaflet-container { isolation: isolate; }
     :root:has(.cb-root) * { @apply border-border outline-ring/50; }
-    :root:has(.cb-root) body { @apply bg-background text-foreground font-sans antialiased; }
+    :root:has(.cb-root) body {
+        @apply bg-background text-foreground font-sans antialiased;
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        text-rendering: optimizeLegibility;
+    }
 }
 
 /* Hình dạng theo design system. Viết ngoài @layer để thắng các lớp tiện ích mặc định của shadcn:
@@ -115,6 +119,22 @@
 :root:has(.cb-root) [data-slot="checkbox"] { border-radius: 4px; }
 :root:has(.cb-root) [data-slot="button"][data-variant="default"]:hover { background: #0b5ad0; }
 :root:has(.cb-root) [data-slot="button"] { font-weight: 500; transition: background-color .12s cubic-bezier(.2,0,0,1); }
+
+/* Thanh điều hướng là phần neo của toàn bộ khung quản trị. Giữ nhịp chữ đủ lớn trên màn hình rộng và khi trình duyệt đang thu phóng. */
+/* Thang chữ của khung máy tính, theo các bảng điều khiển lớn (Linear, Vercel, Stripe): 14px cho mọi thứ đọc và bấm,
+   12px cho nhãn phụ, 18px đậm cho con số. Thanh bên và breadcrumb cùng cỡ với nội dung, không to hơn. */
+:root:has(.cb-root) .cb-shell [data-sidebar="group-label"] { height: 1.75rem; padding-inline: .5rem; font-size: .75rem; line-height: 1rem; font-weight: 500; letter-spacing: 0; }
+:root:has(.cb-root) .cb-shell [data-sidebar="menu-button"] { min-height: 2.25rem; gap: .625rem; padding-inline: .5rem; font-size: .875rem; line-height: 1.25rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="menu-button"][data-size="lg"] { min-height: 3.25rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="menu-button"] > svg { width: 1rem; height: 1rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="menu-sub-button"] { min-height: 2rem; font-size: .875rem; line-height: 1.25rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="header"] .text-sm { font-size: .875rem; line-height: 1.25rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="header"] .text-xs { font-size: .75rem; line-height: 1rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="header"] [data-sidebar="menu-button"] { gap: .625rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="footer"] [data-sidebar="menu-button"] .text-sm { font-size: .875rem; line-height: 1.25rem; }
+:root:has(.cb-root) .cb-shell [data-sidebar="footer"] [data-sidebar="menu-button"] .text-xs { font-size: .75rem; line-height: 1rem; }
+:root:has(.cb-root) .cb-shell header [data-slot="breadcrumb"] { font-size: .875rem; line-height: 1.25rem; }
+:root:has(.cb-root) .cb-shell header [data-slot="breadcrumb-list"] { gap: .5rem; }
 
 /* Màn Đăng nhập / Đăng ký: nền bản đồ 3D (AuthMap3D) và thẻ kính mờ */
 @keyframes auth-map-flow { to { stroke-dashoffset: -842; } }

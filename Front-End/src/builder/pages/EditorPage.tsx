@@ -20,6 +20,8 @@ import EditorMap from "../EditorMap";
 import { floorLabel } from "../FloorList";
 import { ClickLayer, DropLayer, PlacesLayer, WalkwayPreviewLayer, ZonesLayer } from "../layers";
 import { useWorkspace } from "../Workspace";
+import { ImageField } from "../ImageField";
+import { useLocalDraft } from "../localDraft";
 
 type Tool = "select" | "point" | "zone";
 type PlaceDraft = Partial<LocationDto> & { floorId: number; lat: number; lng: number };
@@ -36,6 +38,8 @@ const snapshot = (value: unknown) => JSON.stringify(value);
 // Vẽ vùng bằng Leaflet-Geoman (bắt dính vào đỉnh có sẵn); kéo loại điểm từ bảng thả vào bản đồ để đặt điểm.
 export default function EditorPage({ mode = "points" }: { mode?: "points" | "zones" }) {
     const { venueId, data, model, patch } = useWorkspace();
+    // Ảnh của điểm tải từ máy: backend mới có ô đường dẫn (imageUrl), chưa nhận tệp, nên lưu tạm trên trình duyệt theo id điểm
+    const [placeImages, setPlaceImages] = useLocalDraft<Record<number, string>>(`indoor-map.placeImages.${venueId}`, {});
     const { confirm } = useFeedback();
     const { busy, run } = useAction();
     const [params, setParams] = useSearchParams();
@@ -322,11 +326,11 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
                                     {!floorZones.length && <p className="text-sm text-muted-foreground">Vùng giúp khách biết mình đang ở khu nào.</p>}
                                     {areaSuggestions.length > 0 && (
                                         <>
-                                            <p className="mt-2 text-[13px] font-semibold text-muted-foreground">Gợi ý từ dữ liệu điểm</p>
+                                            <p className="mt-2 text-sm font-semibold text-muted-foreground">Gợi ý từ dữ liệu điểm</p>
                                             <div className="flex flex-wrap gap-2">
                                                 {areaSuggestions.map(([name, n]) => (
                                                     <button key={name} type="button" disabled={!projection} onClick={() => armTool("zone")}
-                                                        className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg bg-muted px-3 py-1 text-left text-[13px] hover:bg-foreground hover:text-background disabled:opacity-50">
+                                                        className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg bg-muted px-3 py-1 text-left text-sm hover:bg-foreground hover:text-background disabled:opacity-50">
                                                         {name}<span className="opacity-70">· {n}</span>
                                                     </button>
                                                 ))}
@@ -353,7 +357,7 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
 
                 {floorPlaces === 0 && mode === "points" && !editing && tool === "select" && (
                     <div className="absolute top-1/2 left-1/2 z-[800] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-background p-7 text-center shadow-[0_8px_48px_rgba(0,0,0,.06)]">
-                        <p className="text-base font-semibold">{floor.name} chưa có điểm nào</p>
+                        <p className="text-sm font-semibold">{floor.name} chưa có điểm nào</p>
                         <p className="mt-1 text-sm text-muted-foreground">Kéo một loại vào bản đồ, hoặc nhập nhiều điểm cùng lúc.</p>
                         <Button asChild className="mt-5"><Link to={`${base}/import?floor=${floorId}`}><Download />Nhập điểm từ tệp</Link></Button>
                     </div>
@@ -395,7 +399,7 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
                                         </span>
                                         <div className="min-w-0 flex-1">
                                             <Input aria-label="Tên điểm" placeholder="Tên điểm" autoFocus={!editing.id} value={editing.name ?? ""} onChange={e => setDraft({ name: e.target.value })}
-                                                className="h-8! min-h-0! border-transparent px-1.5! text-base! font-semibold shadow-none hover:border-input focus-visible:border-ring" />
+                                                className="h-8! min-h-0! border-transparent px-1.5! text-sm! font-semibold shadow-none hover:border-input focus-visible:border-ring" />
                                             <p className="mt-0.5 px-1.5 text-sm text-muted-foreground">{editing.id ? typeName : "Điểm mới"} · {floorLabel(model, floor)}</p>
                                         </div>
                                         <Button type="button" variant="ghost" size="icon" className="size-9" aria-label="Bỏ chọn" onClick={close}><X /></Button>
@@ -436,7 +440,16 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
                                                 <Button type="button" variant="outline" disabled={!newFacility.trim()} onClick={() => { setDraft({ facilities: [...new Set([...(editing.facilities ?? []), newFacility.trim()])] }); setNewFacility(""); }}>Thêm</Button>
                                             </div>
                                         </div>
-                                        <Field id="pl-img" label="Ảnh" type="url" value={editing.imageUrl} placeholder="Dán đường dẫn ảnh" onChange={v => setDraft({ imageUrl: v })} />
+                                        <div className="grid gap-2">
+                                            <Label>Ảnh</Label>
+                                            <ImageField label="Ảnh của điểm" ratio="16/9" disabled={!editing.id} hint={editing.id ? "Tải ảnh lên" : "Lưu điểm rồi thêm ảnh"}
+                                                value={editing.id ? placeImages[editing.id] ?? editing.imageUrl : null}
+                                                onChange={v => editing.id && setPlaceImages(all => {
+                                                    const next = { ...all };
+                                                    if (v) next[editing.id!] = v; else delete next[editing.id!];
+                                                    return next;
+                                                })} />
+                                        </div>
                                         <p className="text-xs text-muted-foreground tabular-nums">Kéo ô trên bản đồ để dời · {editing.lat.toFixed(5)}, {editing.lng.toFixed(5)}</p>
                                     </div>
                                     <div className="flex items-center gap-2 border-t px-4 py-3">
@@ -449,7 +462,7 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
                                     <div className="flex items-start gap-3 border-b px-4 pt-4 pb-3">
                                         <div className="min-w-0 flex-1">
                                             <Input aria-label="Tên vùng" placeholder="Tên vùng" autoFocus={!zoneDraft.id} value={zoneDraft.name ?? ""} onChange={e => setZone({ name: e.target.value })}
-                                                className="h-8! min-h-0! border-transparent px-1.5! text-base! font-semibold shadow-none hover:border-input focus-visible:border-ring" />
+                                                className="h-8! min-h-0! border-transparent px-1.5! text-sm! font-semibold shadow-none hover:border-input focus-visible:border-ring" />
                                             <p className="mt-0.5 px-1.5 text-sm text-muted-foreground">{zoneDraft.id ? "Vùng" : "Vùng mới"} · {zoneDraft.polygon?.length ?? 0} góc · {floorLabel(model, floor)}</p>
                                         </div>
                                         <Button type="button" variant="ghost" size="icon" className="size-9" aria-label="Bỏ chọn" onClick={close}><X /></Button>
@@ -461,7 +474,7 @@ export default function EditorPage({ mode = "points" }: { mode?: "points" | "zon
                                                 <div className="flex flex-wrap gap-2">
                                                     {areaSuggestions.map(([name, n]) => (
                                                         <button key={name} type="button" onClick={() => setZone({ name })}
-                                                            className={`h-8 rounded-full px-3 text-[13px] ${zoneDraft.name === name ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"}`}>{name} · {n}</button>
+                                                            className={`h-8 rounded-full px-3 text-sm ${zoneDraft.name === name ? "bg-foreground text-background" : "bg-muted hover:bg-muted/70"}`}>{name} · {n}</button>
                                                     ))}
                                                 </div>
                                             </div>

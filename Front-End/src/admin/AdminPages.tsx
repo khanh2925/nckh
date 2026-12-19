@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { groupLabel, type LocationTypeDto, type UserDto, type UserStatus, type VenueDto, type VenueStatus } from "@indoor-map/core";
 import {
-    Activity, AlertCircle, Building2, Check, Clock, Download, ExternalLink, Eye, EyeOff, FileText, Layers, LayoutDashboard, List, Lock,
-    MapPin, MoreHorizontal, MousePointer2, Plus, Search, Settings, ShieldCheck, Trash2, TriangleAlert, UserPlus, Users, Workflow, X, type LucideIcon
+    Activity, AlertCircle, Building2, Check, Clock, ExternalLink, Eye, EyeOff, FileText, Layers, LayoutDashboard, List, Lock,
+    MapPin, MoreHorizontal, MousePointer2, Plus, Search, Settings, ShieldCheck, Trash2, TriangleAlert, UserPlus, Users, X, type LucideIcon
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +26,8 @@ import { adminApi } from "../console/api";
 import { useAuth } from "../console/auth";
 import { EmptyState, ErrorState, Page, Section, Stat } from "../console/page";
 import { ConsoleFrame, NavGroup, NavItem } from "../console/Shell";
+import { logTime, SampleBadge, sampleLogs } from "./AdminSystem";
+import { WorkflowTemplates } from "./AdminWorkflows";
 import { COLORS, ICONS, useAction, useFeedback } from "../console/ui";
 import { KIND_LABEL } from "../builder/pages/VenuesPage";
 
@@ -59,8 +61,9 @@ function useAdminData() {
 }
 
 const ADMIN_PAGES: [string, string, LucideIcon][] = [
-    ["", "Tổng quan", LayoutDashboard], ["review", "Kiểm duyệt", ShieldCheck], ["users", "Người dùng", Users],
-    ["templates", "Danh mục mẫu", List], ["settings", "Cấu hình", Settings], ["logs", "Nhật ký", FileText]
+    // Bốn mục sau Tổng quan đi đúng bốn use case của quản trị hệ thống (docs/uml/01_usecase)
+    ["", "Tổng quan", LayoutDashboard], ["review", "Kiểm duyệt địa điểm", ShieldCheck], ["users", "Người dùng", Users],
+    ["templates", "Danh mục", List], ["settings", "Cấu hình hệ thống", Settings]
 ];
 
 export function AdminLayout() {
@@ -113,10 +116,6 @@ function FilterGroup<T extends string>({ label, items, value, onChange }: { labe
     );
 }
 
-function NotAvailable() {
-    return <Badge variant="outline" className="text-muted-foreground">Chưa khả dụng</Badge>;
-}
-
 function Who({ user, extra }: { user: UserDto; extra?: string }) {
     return (
         <div className="rounded-lg border px-4 py-3">
@@ -128,8 +127,8 @@ function Who({ user, extra }: { user: UserDto; extra?: string }) {
 
 function StatSkeleton() {
     return (
-        <div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3">
-            <Skeleton className="size-9 rounded-lg" />
+        <div className="relative min-h-20 rounded-xl border bg-card px-4 py-3">
+            <Skeleton className="absolute top-3 right-3 size-7 rounded-md" />
             <div className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-5 w-10" /><Skeleton className="h-3 w-28" /></div>
         </div>
     );
@@ -151,6 +150,8 @@ function since(iso?: string): { text: string; late: boolean } | null {
 const dateTime = (iso?: string) => (iso ? new Date(iso).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
 // ---------------------------------------------------------------- tổng quan
+// Backend chưa có số liệu vận hành: hiện dữ liệu mẫu có nhãn "Dữ liệu mẫu", không hiện "Chưa khả dụng" (giao diện chốt trước, API sau).
+const HEALTH: [string, string, boolean][] = [["API", "Phản hồi 84 ms", true], ["Cơ sở dữ liệu", "Kết nối tốt", true], ["Lưu trữ mặt bằng", "Đã dùng 38%", true], ["Email", "Đang tắt", false]];
 export function AdminDashboard() {
     const { users, venues, error, reload } = useAdminData();
     const ready = users && venues;
@@ -161,9 +162,9 @@ export function AdminDashboard() {
     const oldest = since(pending[0]?.createdAt);
     const emailOf = (id?: number) => users?.find(u => u.id === id)?.email ?? "";
     const jobs = pending.length + orphaned.length;
-
+    const recent = useMemo(() => sampleLogs().slice(0, 6), []);
     return (
-        <Page actions={<Button variant="outline" asChild><Link to="/admin/logs"><FileText />Nhật ký</Link></Button>}>
+        <Page actions={<Button variant="outline" asChild><Link to="/admin/settings?tab=logs"><FileText />Nhật ký</Link></Button>}>
             {error ? <ErrorState error={error} onRetry={reload} /> : null}
             <section aria-label="Số liệu chính" aria-busy={!ready && !error ? true : undefined} className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
                 {ready ? (
@@ -180,8 +181,8 @@ export function AdminDashboard() {
                         <Stat icon={<Lock />} tone="amber" label="Chủ bị khoá" value="—" hint="Không tải được" />
                     </>
                 ) : [0, 1, 2].map(i => <StatSkeleton key={i} />)}
-                <Stat icon={<Eye />} tone="muted" label="Lượt mở bản đồ" value="—" hint="Chưa khả dụng" />
-                <Stat icon={<Activity />} tone="muted" label="Lỗi API 24 giờ" value="—" hint="Chưa khả dụng" />
+                <Stat icon={<Eye />} tone="blue" label="Lượt mở bản đồ 7 ngày" value="1.284" hint="Dữ liệu minh hoạ" />
+                <Stat icon={<Activity />} tone="amber" label="Lỗi API 24 giờ" value="3" hint="Dữ liệu minh hoạ" />
             </section>
 
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -247,18 +248,25 @@ export function AdminDashboard() {
                 </Section>
 
                 <div className="flex flex-col gap-6">
-                    <Section title="Sức khoẻ hệ thống" actions={<NotAvailable />}>
+                    <Section title="Sức khoẻ hệ thống" actions={<SampleBadge />}>
                         <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
-                            {["API", "Cơ sở dữ liệu", "Lưu trữ mặt bằng", "Email"].map(k => (
-                                <div key={k} className="contents"><dt>{k}</dt><dd className="text-right text-muted-foreground">—</dd></div>
+                            {HEALTH.map(([k, v, ok]) => (
+                                <div key={k} className="contents">
+                                    <dt>{k}</dt>
+                                    <dd className="flex items-center justify-end gap-2 tabular-nums"><span className={`${DOT} ${ok ? "bg-success" : "bg-warning"}`} aria-hidden="true" />{v}</dd>
+                                </div>
                             ))}
                         </dl>
                     </Section>
-                    <Section title="Hoạt động gần đây" actions={<NotAvailable />}>
-                        <div className="flex flex-col items-start gap-3">
-                            <p className="text-sm text-muted-foreground">Chưa ghi nhật ký hoạt động.</p>
-                            <Button asChild variant="outline" size="sm"><Link to="/admin/logs">Xem nhật ký</Link></Button>
-                        </div>
+                    <Section title="Hoạt động gần đây" flush actions={<SampleBadge />}>
+                        <ul className="divide-y text-sm">
+                            {recent.map(r => (
+                                <li key={r.id} className="flex items-center justify-between gap-3 px-5 py-2">
+                                    <span className="min-w-0 truncate">{r.action}, {r.name}</span>
+                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{logTime(r.at)}</span>
+                                </li>
+                            ))}
+                        </ul>
                     </Section>
                 </div>
             </div>
@@ -267,6 +275,17 @@ export function AdminDashboard() {
 }
 
 // ---------------------------------------------------------------- kiểm duyệt địa điểm
+/** Dòng lịch sử mẫu cho một địa điểm (backend chưa ghi lịch sử): dựng từ trạng thái và ngày cập nhật thật */
+function reviewHistory(v: VenueDto): [string, string, string][] {
+    const updated = v.updatedAt ? dateTime(v.updatedAt) : "";
+    const rows: [string, string, string][] = [];
+    if (v.status === "HIDDEN") rows.push(["Ẩn địa điểm", "Quản trị hệ thống", updated]);
+    if (v.status === "PUBLISHED") rows.push(["Xuất bản bản đồ", "Chủ địa điểm", updated]);
+    rows.push(["Sửa bản đồ", "Chủ địa điểm", updated]);
+    rows.push(["Tạo địa điểm", "Chủ địa điểm", "Trước đó"]);
+    return rows;
+}
+
 type ReviewFilter = "ALL" | "PUBLISHED" | "DRAFT" | "LOCKED_OWNER" | "HIDDEN";
 type ReviewDialog = "hide" | "unhide" | "owner" | null;
 
@@ -420,8 +439,15 @@ export function AdminReview() {
                             </Section>
                         )}
 
-                        <Section title="Lịch sử kiểm duyệt" actions={<NotAvailable />}>
-                            <p className="text-sm text-muted-foreground">Cập nhật lần cuối {selected.updatedAt ? new Date(selected.updatedAt).toLocaleString("vi-VN") : "—"}</p>
+                        <Section title="Lịch sử kiểm duyệt" flush actions={<SampleBadge />}>
+                            <ul className="divide-y text-sm">
+                                {reviewHistory(selected).map(([what, who, when]) => (
+                                    <li key={what} className="flex items-center justify-between gap-3 px-5 py-2">
+                                        <span className="min-w-0 truncate">{what}, {who}</span>
+                                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{when}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </Section>
 
                         {selected.status !== "HIDDEN" && (
@@ -727,7 +753,7 @@ export function AdminTemplates() {
     const [templates, setTemplates] = useState<LocationTypeDto[] | null>(null);
     const [error, setError] = useState<unknown>(null);
     const [tab, setTab] = useState<"types" | "workflows">("types");
-    const [kind, setKind] = useState("airport");
+    const [kind, setKind] = useState("all");
     const [form, setForm] = useState<Partial<LocationTypeDto> | null>(null);
     const { confirm } = useFeedback();
     const { busy, run } = useAction();
@@ -738,9 +764,14 @@ export function AdminTemplates() {
         }).catch(setError);
     }, []);
     useEffect(load, [load]);
-    const list = useMemo(() => (templates ?? []).filter(t => t.kind === kind).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)), [templates, kind]);
+    // Template không có kind là mẫu dùng chung cho mọi loại hình. Dữ liệu seed cũ
+    // cũng có dạng này nên không được để bộ lọc làm bảng trống khi vừa mở màn hình.
+    const belongsToKind = (t: LocationTypeDto, selectedKind: string) => selectedKind === "all" || !t.kind || t.kind === "all" || t.kind === selectedKind;
+    const list = useMemo(() => (templates ?? []).filter(t => belongsToKind(t, kind)).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)), [templates, kind]);
 
-    const formKind = form?.kind ?? kind;
+    // Mẫu không có kind là mẫu Chung. Khi sửa từ một tab loại hình cụ thể,
+    // vẫn giữ đúng phạm vi Chung thay vì vô tình đổi nó thành loại hình đang mở.
+    const formKind = form?.kind || "all";
     const code = form?.code?.trim() ?? "";
     const duplicate = code ? (templates ?? []).find(t => t.kind === formKind && t.code === code && t.id !== form?.id) : undefined;
     const canSave = !!form && !!form.name?.trim() && !!code && !duplicate;
@@ -773,7 +804,7 @@ export function AdminTemplates() {
     };
 
     return (
-        <Page actions={<Button onClick={add}><Plus />Thêm mẫu</Button>}>
+        <Page actions={tab === "types" ? <Button onClick={add}><Plus />Thêm mẫu</Button> : undefined}>
             <Tabs value={tab} onValueChange={v => setTab(v as "types" | "workflows")} className="gap-6">
                 <TabsList>
                     <TabsTrigger value="types">Loại địa điểm mẫu</TabsTrigger>
@@ -781,12 +812,7 @@ export function AdminTemplates() {
                 </TabsList>
 
                 <TabsContent value="workflows" className="flex flex-col gap-6">
-                    <Alert>
-                        <Clock />
-                        <AlertTitle>Chưa khả dụng</AlertTitle>
-                        <AlertDescription>Chưa có API lưu quy trình mẫu.</AlertDescription>
-                    </Alert>
-                    <EmptyState icon={<Workflow />} title="Chưa có quy trình mẫu" />
+                    <WorkflowTemplates />
                 </TabsContent>
 
                 <TabsContent value="types" className="flex flex-col gap-6">
@@ -794,7 +820,7 @@ export function AdminTemplates() {
                         <>
                             <div className="flex items-center gap-2">
                                 <FilterGroup label="Loại hình" value={kind} onChange={k => { setKind(k); setForm(null); }}
-                                    items={KINDS.map(k => [k, KIND_TAB[k] ?? k, templates ? templates.filter(t => t.kind === k).length : null] as [string, string, number | null])} />
+                                    items={KINDS.map(k => [k, KIND_TAB[k] ?? k, templates ? templates.filter(t => belongsToKind(t, k)).length : null] as [string, string, number | null])} />
                             </div>
                             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
                                 <Section title={KIND_TAB[kind]} flush actions={templates ? <span className="text-sm text-muted-foreground tabular-nums">{list.length} mẫu</span> : <Skeleton className="h-4 w-12" />}>
@@ -920,111 +946,6 @@ export function AdminTemplates() {
                     )}
                 </TabsContent>
             </Tabs>
-        </Page>
-    );
-}
-
-// ---------------------------------------------------------------- cấu hình (chỉ đọc) & nhật ký (chưa có API)
-type CfgRow = [string, string, string];
-function CfgSection({ title, rows, unavailable }: { title: string; rows: CfgRow[]; unavailable?: boolean }) {
-    return (
-        <Section title={title} actions={unavailable ? <NotAvailable /> : undefined}>
-            <dl className="divide-y">
-                {rows.map(([k, d, v]) => (
-                    <div key={k} className="flex items-start justify-between gap-6 py-3 first:pt-0 last:pb-0">
-                        <dt className="min-w-0">
-                            <p className="text-sm font-medium">{k}</p>
-                            <p className="text-xs text-muted-foreground">{d}</p>
-                        </dt>
-                        <dd className={`shrink-0 text-right text-sm ${unavailable ? "text-muted-foreground" : ""}`}>{v}</dd>
-                    </div>
-                ))}
-            </dl>
-        </Section>
-    );
-}
-
-export function AdminSettings() {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || "Cùng địa chỉ website (/api)";
-    const host = window.location.host;
-    return (
-        <Page width="narrow" actions={<WithReason reason="Chưa có API lưu cấu hình"><Button disabled>Lưu cấu hình</Button></WithReason>}>
-            <Alert>
-                <Lock />
-                <AlertTitle>Chưa khả dụng</AlertTitle>
-                <AlertDescription>Chưa có API lưu cấu hình, các giá trị dưới đây chỉ để xem.</AlertDescription>
-            </Alert>
-            <CfgSection title="Tài khoản và đăng nhập" rows={[
-                ["Đăng ký quản trị địa điểm", "Tài khoản mới ở trạng thái Chờ duyệt.", "Mở, duyệt tay"],
-                ["Khoá đăng nhập tạm", "Tính theo địa chỉ IP, tách khỏi khoá tài khoản.", "5 lần sai / 15 phút"],
-                ["Hạn phiên đăng nhập", "Hết hạn thì phải đăng nhập lại.", "8 giờ"],
-                ["Quản trị hệ thống đầu tiên", "Tạo từ biến môi trường khi chưa có người dùng.", "ADMIN_EMAIL"]
-            ]} />
-            <CfgSection title="Dữ liệu địa điểm" rows={[
-                ["Tệp mặt bằng", "Gửi lên dạng ảnh hoặc SVG.", "≤ 8 MB, SVG, PNG, JPG"],
-                ["Địa chỉ API", "Frontend gọi backend qua địa chỉ này.", apiBase]
-            ]} />
-            <CfgSection title="Chỉ đường" rows={[
-                ["Tốc độ đi bộ", "Dùng cho thời gian ước tính.", "1,2 m/s"],
-                ["Phạt chuyển tầng", "Tránh đổi tầng không cần thiết.", "30 m"],
-                ["Bán kính nhập lối đi", "Điểm xa lối đi hơn mức này coi như không tới được.", "60 m"],
-                ["Bán kính nhắc mốc", "Mốc gần lượt rẽ được nêu trong chỉ dẫn.", "14 m"]
-            ]} />
-            <CfgSection title="Bản đồ và đường dẫn" rows={[
-                ["Bản đồ nền ngoài trời", "Dùng khi đặt vị trí địa điểm.", "OpenStreetMap (CARTO)"],
-                ["Đường dẫn bản đồ", "Link khách mở từ trình duyệt.", `${host}/v/…`],
-                ["Đường dẫn mã QR", "Đổi sẽ làm hỏng tem đã dán.", `${host}/q/…`]
-            ]} />
-            <CfgSection title="Chỉ đường bằng camera" unavailable rows={[["Cho phép chủ địa điểm bật", "Giai đoạn 2, chưa có cấu hình.", "Tắt"]]} />
-            <CfgSection title="Email thông báo" unavailable rows={[["Gửi email cho người dùng", "Hệ thống chưa gửi email.", "Tắt"]]} />
-        </Page>
-    );
-}
-
-const LOG_NA = "Chưa có API nhật ký";
-const LOG_FILTERS: [string, string[]][] = [
-    ["Người", ["Mọi người", "Quản trị hệ thống", "Chủ địa điểm", "Hệ thống"]],
-    ["Đối tượng", ["Mọi đối tượng", "Địa điểm", "Tài khoản", "Mẫu", "Cấu hình"]],
-    ["Hành động", ["Mọi hành động", "Kiểm duyệt", "Bảo mật", "Dữ liệu"]],
-    ["Thời gian", ["7 ngày qua", "24 giờ qua", "30 ngày qua"]]
-];
-
-export function AdminLogs() {
-    return (
-        <Page actions={<WithReason reason={LOG_NA}><Button variant="outline" disabled><Download />Xuất CSV</Button></WithReason>}>
-            <Alert>
-                <Clock />
-                <AlertTitle>Chưa khả dụng</AlertTitle>
-                <AlertDescription>Backend chưa lưu đăng nhập, duyệt tài khoản, xuất bản hay nhập dữ liệu.</AlertDescription>
-            </Alert>
-            <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-full max-w-sm">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input type="search" disabled placeholder="Tìm email, đối tượng" aria-label="Tìm email, đối tượng" className="pl-9" />
-                </div>
-                {LOG_FILTERS.map(([label, opts]) => (
-                    <Select key={label} disabled defaultValue={opts[0]}>
-                        <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
-                        <SelectContent>{opts.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                    </Select>
-                ))}
-            </div>
-            <div className="overflow-hidden rounded-xl border">
-                <Table>
-                    <TableHeader className="bg-muted/50">
-                        <TableRow>
-                            <TableHead className="pl-4">Thời gian</TableHead>
-                            <TableHead>Người</TableHead>
-                            <TableHead>Hành động</TableHead>
-                            <TableHead>Đối tượng</TableHead>
-                            <TableHead className="pr-4">Chi tiết</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        <TableRow><TableCell colSpan={5} className="h-24 text-center text-muted-foreground">Chưa ghi nhật ký.</TableCell></TableRow>
-                    </TableBody>
-                </Table>
-            </div>
         </Page>
     );
 }

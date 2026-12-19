@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
-    Building2, Check, CircleAlert, CircleCheck, Clock, Eye, Layers, LoaderCircle, MapPin, Plus, QrCode, Route, RouteOff, Search
+    Building2, Check, CircleAlert, CircleCheck, Clock, Layers, LoaderCircle, MapPin, Plus, QrCode
 } from "lucide-react";
 import { analyzeVenue, buildVenueModel, type VenueDto, type VenueMapDto } from "@indoor-map/core";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -23,6 +23,7 @@ import { EmptyState, ErrorState, Page, Section, Stat } from "../../console/page"
 import { HeaderStatus, SaveState } from "../../console/Shell";
 import { useAction } from "../../console/ui";
 import { useWorkspace } from "../Workspace";
+import UsageStats, { RANGES, type Range } from "./UsageStats";
 
 function VenueBadge({ status }: { status?: string }) {
     if (status === "PUBLISHED") {
@@ -160,18 +161,14 @@ function StatSkeleton() {
     );
 }
 
-const USAGE = [
-    { label: "Lượt xem bản đồ", icon: Eye },
-    { label: "Lượt chỉ đường", icon: Route },
-    { label: "Từ khoá khách tìm", icon: Search },
-    { label: "Tuyến không tìm được", icon: RouteOff }
-];
-
 export function StatsPage() {
     const [venues, setVenues] = useState<VenueDto[] | null>(null);
     const [listError, setListError] = useState<unknown>(null);
     const [listAttempt, setListAttempt] = useState(0);
     const [venueId, setVenueId] = useState<number | null>(null);
+    const [range, setRange] = useState<Range>(30);
+    // Ba tab, mỗi tab vừa một màn hình: tổng quan sử dụng, hành vi của khách, số liệu bản đồ
+    const [view, setView] = useState<"overview" | "behavior" | "map">("overview");
     useEffect(() => {
         let alive = true;
         venueApi.mine().then(list => {
@@ -185,6 +182,15 @@ export function StatsPage() {
     }, [listAttempt]);
     const venue = venues?.find(v => v.id === venueId) ?? venues?.[0];
     const { summary, error, loading, retry } = useVenueStats(venue);
+    // Tem QR đang lưu trên trình duyệt (xem qrLayer.tsx)
+    const qr = useMemo(() => {
+        try {
+            const raw = JSON.parse(localStorage.getItem(`indoor-map.qr.${venue?.id}`) || "{}") as { selected?: string[]; posted?: string[] };
+            return { total: raw.selected?.length ?? 0, posted: raw.posted?.length ?? 0 };
+        } catch {
+            return { total: 0, posted: 0 };
+        }
+    }, [venue?.id]);
 
     if (listError) return <Page><ErrorState error={listError} onRetry={() => setListAttempt(a => a + 1)} /></Page>;
     if (venues && venues.length === 0) {
@@ -201,14 +207,29 @@ export function StatsPage() {
             <div className="flex items-center gap-2">
                 {venues ? (
                     <Select value={venue ? String(venue.id) : undefined} onValueChange={v => setVenueId(Number(v))}>
-                        <SelectTrigger className="w-full max-w-sm" aria-label="Địa điểm"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="w-72" aria-label="Địa điểm"><SelectValue /></SelectTrigger>
                         <SelectContent>{venues.map(v => <SelectItem key={v.id} value={String(v.id)}>{v.name}</SelectItem>)}</SelectContent>
                     </Select>
                 ) : <Skeleton className="h-9 w-full max-w-sm" />}
                 {venue && <VenueBadge status={venue.status} />}
+                <Tabs value={view} onValueChange={v => setView(v as typeof view)} className="ml-2">
+                    <TabsList aria-label="Nhóm số liệu">
+                        <TabsTrigger value="overview">Tổng quan</TabsTrigger>
+                        <TabsTrigger value="behavior">Tìm kiếm và quy trình</TabsTrigger>
+                        <TabsTrigger value="map">Bản đồ</TabsTrigger>
+                    </TabsList>
+                </Tabs>
+                <div role="tablist" aria-label="Khoảng thời gian" className={`ml-auto inline-flex gap-0.5 rounded-lg border bg-background p-0.5 ${view === "map" ? "invisible" : ""}`}>
+                    {RANGES.map(([days, label]) => (
+                        <button key={days} type="button" role="tab" aria-selected={range === days} onClick={() => setRange(days)}
+                            className={`h-7 rounded-md px-3 text-sm ${range === days ? "bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+                    ))}
+                </div>
             </div>
 
-            {error ? <ErrorState error={error} onRetry={retry} /> : (
+            {venue && !error && view !== "map" && <UsageStats venue={venue} bundle={summary?.bundle ?? null} range={range} view={view} />}
+
+            {error ? <ErrorState error={error} onRetry={retry} /> : view === "map" && (
                 <>
                     <div className="grid grid-cols-2 gap-4 md:grid-cols-4" aria-busy={loading || !venues || undefined}>
                         {summary ? (
@@ -219,7 +240,7 @@ export function StatsPage() {
                                     hint={summary.blocked ? <span className="text-warning">{summary.blocked} điểm chưa tới được</span> : "Đều tới được"} />
                             </>
                         ) : [0, 1, 2].map(i => <StatSkeleton key={i} />)}
-                        <Stat icon={<QrCode />} tone="violet" label="Mã QR định vị" value={<span className="text-muted-foreground" aria-label="Không có số liệu">—</span>} hint="Chưa khả dụng" />
+                        <Stat icon={<QrCode />} tone="violet" label="Mã QR định vị" value={qr.total} hint={qr.total ? `${qr.posted} đã dán` : "Chưa tạo mã nào"} />
                     </div>
 
                     <Section title="Theo toà nhà" flush>
@@ -263,26 +284,6 @@ export function StatsPage() {
                 </>
             )}
 
-            <Section title="Thống kê sử dụng">
-                <div className="grid gap-6">
-                    <Alert>
-                        <Clock />
-                        <AlertTitle>Chưa khả dụng</AlertTitle>
-                        <AlertDescription>Cần hệ thống ghi nhận sự kiện ẩn danh của khách.</AlertDescription>
-                    </Alert>
-                    <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                        {USAGE.map(({ label, icon: Icon }) => (
-                            <div key={label} className="flex items-center gap-3">
-                                <span className="flex w-5 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-[18px] [&_svg]:stroke-[1.75]"><Icon className="size-4" /></span>
-                                <div className="min-w-0">
-                                    <dt className="text-xs text-muted-foreground">{label}</dt>
-                                    <dd className="text-lg font-semibold text-muted-foreground" aria-label="Không có số liệu">—</dd>
-                                </div>
-                            </div>
-                        ))}
-                    </dl>
-                </div>
-            </Section>
         </Page>
     );
 }
@@ -355,10 +356,11 @@ export function AccountPage() {
     );
 
     return (
-        <Page width="narrow" actions={saveButton}>
+        <Page actions={saveButton}>
             {dirty ? <HeaderStatus><SaveState state="dirty" /></HeaderStatus> : saved && <HeaderStatus><SaveState state="saved" /></HeaderStatus>}
             <AccountTabs current="profile" />
 
+            <div className="grid items-start gap-6 xl:grid-cols-2">
             <Section title={user.fullName} description={`${role}${since}`} actions={<UserStatusBadge status={user.status} />}>
                 <form id="pf-form" onSubmit={saveName} aria-label="Thông tin cá nhân" className="grid grid-cols-2 gap-4">
                     <div className="grid content-start gap-2">
@@ -405,6 +407,7 @@ export function AccountPage() {
                     </div>
                 </form>
             </Section>
+            </div>
         </Page>
     );
 }

@@ -169,7 +169,7 @@ export function ConsoleFrame({ area = "builder", crumbs, chip, heading, nav, ful
     useEffect(() => setSlots({ actions: actionsRef.current, status: statusRef.current }), []);
     return (
         <SlotContext.Provider value={slots}>
-            <SidebarProvider open={open} onOpenChange={setOpen} className="h-svh overflow-hidden" style={{ "--sidebar-width": "15rem" } as React.CSSProperties}>
+            <SidebarProvider open={open} onOpenChange={setOpen} className="cb-shell h-svh overflow-hidden" style={{ "--sidebar-width": "17rem" } as React.CSSProperties}>
                 <Sidebar collapsible="icon">
                     <SidebarHeader className="h-14 justify-center border-b py-0">
                         {heading ?? (area === "admin"

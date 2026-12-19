@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8fcbdc"/><stop offset=".55" stop-color="#b9dfe1"/><stop offset="1" stop-color="#5794a7"/></linearGradient>
+    <linearGradient id="back" x2="0" y2="1"><stop stop-color="#d7f0f0" stop-opacity=".82"/><stop offset="1" stop-color="#5898ae" stop-opacity=".62"/></linearGradient>
+    <linearGradient id="middle" x2="0" y2="1"><stop stop-color="#e5f5f2" stop-opacity=".9"/><stop offset="1" stop-color="#3c7e96" stop-opacity=".76"/></linearGradient>
+    <linearGradient id="front" x2="0" y2="1"><stop stop-color="#eaf8f5" stop-opacity=".96"/><stop offset="1" stop-color="#285d79" stop-opacity=".9"/></linearGradient>
+    <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#4d91a5" stop-opacity=".65"/><stop offset="1" stop-color="#174663" stop-opacity=".9"/></linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+    <pattern id="tiles" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#e6ffff" stroke-opacity=".25" stroke-width="1.4"/></pattern>
+    <g id="rooms">
+      <path d="M88 130H244V232H88ZM258 116H413V232H258ZM430 103H575V219H430ZM592 116H730V224H592Z" fill="none" stroke="#f2ffff" stroke-opacity=".62" stroke-width="4"/>
+      <path d="M109 151H221M280 138H389M451 124H552M613 139H703" stroke="#ffffff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+      <path d="M116 194h88M283 185h99M454 170h91M616 187h72" stroke="#6eacb6" stroke-opacity=".72" stroke-width="5"/>
+      <path d="M119 201v21M148 201v21M178 201v21M286 193v29M317 193v29M347 193v29M458 178v29M489 178v29M521 178v29M621 194v29M652 194v29" stroke="#f2ffff" stroke-opacity=".62" stroke-width="3"/>
+      <path d="M190 238H620V308H190Z" fill="#f5ffff" fill-opacity=".12" stroke="#f4ffff" stroke-opacity=".7" stroke-width="4"/>
+      <path d="M218 257H592M250 238V308M286 238V308M322 238V308M358 238V308M394 238V308M430 238V308M466 238V308M502 238V308M538 238V308M574 238V308" stroke="#f4ffff" stroke-opacity=".54" stroke-width="2.5"/>
+      <g fill="#84c7b0" fill-opacity=".85"><circle cx="190" cy="164" r="13"/><circle cx="375" cy="151" r="11"/><circle cx="531" cy="138" r="13"/><circle cx="678" cy="158" r="10"/></g>
+    </g>
+    <g id="plate">
+      <path d="M0 120 430 0 820 105 390 255Z" fill="url(#back)" stroke="#ecffff" stroke-opacity=".8" stroke-width="4"/>
+      <path d="M0 120V163L390 300V255Z" fill="url(#edge)" stroke="#e9ffff" stroke-opacity=".6" stroke-width="3"/>
+      <path d="M390 255 820 105V146L390 300Z" fill="#2b6e87" fill-opacity=".72" stroke="#e9ffff" stroke-opacity=".62" stroke-width="3"/>
+      <g transform="skewY(-16) scale(1 .77)"><use href="#rooms"/></g>
+      <path d="M70 153 188 120 309 155 431 119 544 148 662 113 764 139" fill="none" stroke="#ffffff" stroke-opacity=".62" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 18"/>
+      <path d="M86 158 192 128 303 160 424 126 539 154 655 121 750 146" fill="none" stroke="#0875ee" stroke-opacity=".82" stroke-width="6" stroke-linecap="round"/>
+    </g>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <rect width="1600" height="900" fill="url(#tiles)" opacity=".6"/>
+  <circle cx="250" cy="120" r="220" fill="#eefeff" opacity=".34" filter="url(#blur)"/>
+  <g opacity=".32" filter="url(#soft)" transform="translate(530 552) scale(1.18 .94)"><use href="#plate"/></g>
+  <g opacity=".46" transform="translate(-130 390) scale(1.25 1.02)"><use href="#plate"/></g>
+  <g opacity=".58" transform="translate(790 325) scale(1.08 .93)"><use href="#plate"/></g>
+  <g opacity=".7" transform="translate(100 78) scale(.98 .84)"><use href="#plate"/></g>
+  <g opacity=".86" transform="translate(1030 520) scale(.72 .64)"><use href="#plate"/></g>
+  <g opacity=".64" fill="none" stroke="#efffff" stroke-linecap="round">
+    <path d="M-50 735Q140 618 312 685T649 628 964 691 1284 602 1660 678" stroke-width="4" stroke-dasharray="2 20"/>
+    <path d="M-50 771Q140 654 312 721T649 664 964 727 1284 638 1660 714" stroke-width="2" stroke-dasharray="2 18"/>
+  </g>
+  <g fill="#efffff" opacity=".76"><circle cx="312" cy="685" r="9"/><circle cx="649" cy="628" r="9"/><circle cx="964" cy="691" r="9"/><circle cx="1284" cy="602" r="9"/></g>
+  <path d="M0 760Q210 710 370 775T730 735 1090 775 1430 725 1600 750V900H0Z" fill="#3c8198" opacity=".28"/>
+</svg>

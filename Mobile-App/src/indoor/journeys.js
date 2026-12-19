@@ -7,9 +7,17 @@ export const JOURNEYS = {
     {
       key: 'depart',
       title: 'Đi máy bay',
+      ask: {
+        text: 'Bạn có hành lý ký gửi không?',
+        options: [
+          ['bag', 'Có hành lý ký gửi'],
+          ['online', 'Chỉ xách tay, đã check-in trực tuyến'],
+        ],
+      },
       steps: [
         {
           key: 'checkin',
+          when: (a) => a !== 'online',
           name: 'Làm thủ tục, ký gửi hành lý',
           mins: 15,
           note: 'Mang CCCD hoặc hộ chiếu. Hành lý ký gửi tối đa theo hạng vé của bạn.',
@@ -35,9 +43,17 @@ export const JOURNEYS = {
     {
       key: 'arrive',
       title: 'Vừa hạ cánh',
+      ask: {
+        text: 'Bạn có hành lý ký gửi không?',
+        options: [
+          ['bag', 'Có hành lý ký gửi'],
+          ['none', 'Chỉ có xách tay'],
+        ],
+      },
       steps: [
         {
           key: 'baggage',
+          when: (a) => a !== 'none',
           name: 'Nhận hành lý ký gửi',
           mins: 20,
           note: 'Xem số băng chuyền theo chuyến bay trên màn hình. Mất hành lý thì báo ở quầy Hành lý thất lạc.',
@@ -59,9 +75,17 @@ export const JOURNEYS = {
     {
       key: 'visit',
       title: 'Khám bệnh',
+      ask: {
+        text: 'Bạn đã đặt lịch khám trước chưa?',
+        options: [
+          ['walkin', 'Chưa, tôi tới khám trực tiếp'],
+          ['booked', 'Rồi, tôi đã có số thứ tự'],
+        ],
+      },
       steps: [
         {
           key: 'reception',
+          when: (a) => a !== 'booked',
           name: 'Lấy số, đăng ký khám',
           mins: 10,
           note: 'Mang CCCD và thẻ bảo hiểm y tế. Nói triệu chứng để được chọn đúng chuyên khoa.',
@@ -98,11 +122,46 @@ export const JOURNEYS = {
         },
       ],
     },
+    {
+      key: 'recheck',
+      title: 'Tái khám, lấy thuốc',
+      steps: [
+        {
+          key: 'reception',
+          name: 'Báo tái khám ở quầy tiếp nhận',
+          mins: 5,
+          note: 'Đưa sổ khám và giấy hẹn tái khám. Quầy sẽ xếp số vào đúng phòng lần trước.',
+          find: (p) => p.type === 'reception',
+        },
+        {
+          key: 'clinic',
+          name: 'Vào phòng khám',
+          mins: 15,
+          note: 'Mang theo kết quả xét nghiệm và đơn thuốc cũ để bác sĩ so sánh.',
+          find: has(/^Nội tổng quát$/),
+          fallback: (p) => p.type === 'clinic',
+        },
+        {
+          key: 'pharmacy',
+          name: 'Nhận thuốc',
+          mins: 10,
+          note: 'Đưa đơn thuốc mới ở quầy. Hỏi lại cách uống nếu liều có thay đổi.',
+          find: (p) => p.type === 'pharmacy',
+        },
+      ],
+    },
   ],
   school: [
     {
       key: 'firstday',
       title: 'Buổi học đầu tiên',
+      ask: {
+        text: 'Bạn đã có thẻ sinh viên chưa?',
+        options: [
+          ['card', 'Đã có thẻ sinh viên'],
+          ['none', 'Chưa có, mới có giấy báo nhập học'],
+        ],
+      },
       steps: [
         {
           key: 'entrance',
@@ -121,6 +180,7 @@ export const JOURNEYS = {
         },
         {
           key: 'library',
+          when: (a) => a !== 'none',
           name: 'Làm thẻ thư viện',
           mins: 10,
           note: 'Mang thẻ sinh viên. Thẻ thư viện dùng để mượn sách và đặt chỗ ngồi tự học.',
@@ -140,7 +200,20 @@ export const JOURNEYS = {
 };
 
 export const journeysOf = (siteKey) => JOURNEYS[siteKey] || [];
-export const placeOf = (step, items) => items.find(step.find) || (step.fallback && items.find(step.fallback));
+// Các bước còn lại sau câu trả lời đầu (bước có when chỉ hiện khi khớp câu trả lời).
+export const stepsFor = (journey, answer) => journey.steps.filter((s) => !s.when || s.when(answer));
+// Những nơi làm được một bước, nơi khớp đúng đứng trước.
+export function placesFor(step, pool) {
+  const exact = pool.filter(step.find);
+  const list = exact.length ? exact : step.fallback ? pool.filter(step.fallback) : [];
+  return [...new Set(list)].slice(0, 8);
+}
 export const stepId = (journey, step) => journey.key + '.' + step.key;
-export const minutesOf = (journey) => journey.steps.reduce((a, s) => a + s.mins, 0);
-export const doneCount = (journey, done) => journey.steps.filter((s) => done.includes(stepId(journey, s))).length;
+// Nơi khách đã chọn cho bước này, chưa chọn thì lấy nơi đầu tiên.
+export function placeOf(step, pool, journey, picks) {
+  const list = placesFor(step, pool);
+  return list.find((p) => p.uid === picks?.[stepId(journey, step)]) || list[0];
+}
+export const minutesOf = (journey, answer) => stepsFor(journey, answer).reduce((a, s) => a + s.mins, 0);
+export const doneCount = (journey, done, answer) =>
+  stepsFor(journey, answer).filter((s) => done.includes(stepId(journey, s))).length;

@@ -258,7 +258,7 @@ export default function TestPage() {
                 ) : pairs ? (
                     <>
                         <div className="border-b p-4">
-                            <h2 className="text-base font-semibold">{listed.length} cặp</h2>
+                            <h2 className="text-sm font-semibold">{listed.length} cặp</h2>
                             {ranAt && <p className="mt-1 text-xs text-muted-foreground">Chạy lúc {ranAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</p>}
                         </div>
                         <ul className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -288,7 +288,7 @@ export default function TestPage() {
 function Num({ label, value }: { label: string; value: string }) {
     return (
         <div className="rounded-lg bg-muted px-3 py-2">
-            <p className="text-base font-semibold tabular-nums">{value}</p>
+            <p className="text-lg font-semibold tabular-nums">{value}</p>
             <p className="text-xs text-muted-foreground">{label}</p>
         </div>
     );
