@@ -14,16 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../Icon';
 import { groups, locationOf } from './catalog';
 
-export const blue = '#0965e8',
-  ink = '#14263a',
-  muted = '#586a7f',
-  border = '#e1e7ef';
-export const tones = [
-  ['#e6f0ff', '#1264d9'],
-  ['#dcf6ef', '#007a6d'],
-  ['#fff0dc', '#af5911'],
-  ['#f0eafe', '#6946bd'],
-];
+export const blue = '#0A8476',
+  ink = '#183632',
+  muted = '#45635f',
+  border = '#e1efed';
+export const tones = Array(4).fill(['#DCF5F0', '#0A8476']);
 export const ui = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -39,7 +34,7 @@ export const ui = StyleSheet.create({
   field: {
     minHeight: 52,
     borderRadius: 16,
-    backgroundColor: '#f1f4f8',
+    backgroundColor: '#f1f8f7',
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -67,7 +62,7 @@ export const ui = StyleSheet.create({
   },
   floating: {
     backgroundColor: '#fff',
-    shadowColor: '#27405a',
+    shadowColor: '#1e4641',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 9,
@@ -116,7 +111,7 @@ export function Button({
   const color = secondary ? blue : '#fff';
   return (
     <Tap
-      style={[ui.button, secondary && { backgroundColor: '#eaf2ff' }, style]}
+      style={[ui.button, secondary && { backgroundColor: '#eefbf9' }, style]}
       onPress={onPress}
       disabled={disabled}
     >
@@ -166,7 +161,7 @@ export function PlaceRow({ point, onPress }) {
   return (
     <Entry
       title={point.name}
-      sub={locationOf(point) + (point.area ? ' · ' + point.area : '')}
+      sub={locationOf(point) + (point.area ? ', ' + point.area : '')}
       icon={groups[point.cat][1]}
       onPress={onPress}
     />
@@ -201,7 +196,7 @@ export function Sheet({ title, onClose, children }) {
       >
         <Pressable
           accessibilityLabel="Đóng bảng"
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(15,31,54,.32)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,40,36,.32)' }]}
           onPress={onClose}
         />
         <View
@@ -211,7 +206,7 @@ export function Sheet({ title, onClose, children }) {
           ]}
         >
           <View
-            style={{ height: 4, width: 38, borderRadius: 4, alignSelf: 'center', backgroundColor: '#d7dee7' }}
+            style={{ height: 4, width: 38, borderRadius: 4, alignSelf: 'center', backgroundColor: '#d7e7e5' }}
           />
           <View style={[ui.between, { marginTop: 6 }]}>
             <Text style={[ui.title, ui.flex]}>{title}</Text>

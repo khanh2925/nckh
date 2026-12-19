@@ -6,12 +6,14 @@ import Icon from '../Icon';
 import { ui, Tap, Square, blue, muted, tones } from './Kit';
 import { groups, blocks, areas, highlights } from './catalog';
 import { scenes } from './scenes';
+import StepArt from '../StepArt';
+import { journeysOf, minutesOf, doneCount } from './journeys';
 
 function Mark() {
   return (
     <Svg width={34} height={34} viewBox="0 0 64 64">
       <Rect x={1} y={1} width={62} height={62} rx={15} fill="#fff" />
-      <Path d="M15 15V46H31M38 15V49M39 34L52 15M44 28L54 49" stroke="#182b40" fill="none" strokeWidth={6} />
+      <Path d="M15 15V46H31M38 15V49M39 34L52 15M44 28L54 49" stroke="#1c3c38" fill="none" strokeWidth={6} />
       <Circle cx={25} cy={37} r={4} fill={blue} />
     </Svg>
   );
@@ -20,7 +22,7 @@ function MapArt() {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 170 100" preserveAspectRatio="xMaxYMid slice">
       <G transform="rotate(-22 85 50)">
-        <Path d="M4-60H225V170H4Z" fill="#c9e0f5" />
+        <Path d="M4-60H225V170H4Z" fill="#ccf2ed" />
         <Path d="M89-19h50v45H89zM7 62h52v42H7zM136 82h55v53h-55z" fill="#97dbc8" />
         <Path
           d="M-20 19H214M-20 64h240M41-60v245M87-70v220M139-65v240M177-50v214"
@@ -30,7 +32,7 @@ function MapArt() {
         />
         <Path
           d="M5 41h83m-25-21v21m25 4h100M111 64v65M25 90h120"
-          stroke="#f8fcff"
+          stroke="#f9fefd"
           strokeWidth={3}
           fill="none"
         />
@@ -57,11 +59,11 @@ export function SearchBar({ site, openSearch, qr }) {
   return (
     <View style={ui.row}>
       <Tap
-        style={[ui.field, ui.flex, { backgroundColor: '#f1f4f8', minHeight: 54 }]}
+        style={[ui.field, ui.flex, { backgroundColor: '#f1f8f7', minHeight: 54 }]}
         onPress={openSearch}
         label="Tìm kiếm"
       >
-        <Icon name="search" size={22} color="#405773" />
+        <Icon name="search" size={22} color="#325a54" />
         <Text style={[ui.text, ui.flex, { color: muted }]} numberOfLines={1}>
           {site.hint}
         </Text>
@@ -94,7 +96,7 @@ export function Shortcuts({ items, choose }) {
             <Icon name={groups[key][1]} size={26} color={tones[i % 4][1]} />
           </View>
           <Text
-            style={{ fontSize: 14, lineHeight: 19, fontWeight: '500', color: '#27394e', textAlign: 'center' }}
+            style={{ fontSize: 14, lineHeight: 19, fontWeight: '500', color: '#1e3d39', textAlign: 'center' }}
           >
             {groups[key][2] || groups[key][0]}
           </Text>
@@ -103,8 +105,41 @@ export function Shortcuts({ items, choose }) {
     </View>
   );
 }
+// Thẻ mở từng quy trình của địa điểm: chữ bên trái, hình bước đầu tiên bên phải.
+function Journeys({ site, done, open }) {
+  return (
+    <View style={{ gap: 10 }}>
+      {journeysOf(site.key).map((j) => {
+        const n = doneCount(j, done),
+          total = j.steps.length;
+        return (
+          <Tap key={j.key} onPress={() => open(j.key)} label={j.title} style={styles.banner}>
+            <View style={{ flex: 1.15, paddingLeft: 17, gap: 4 }}>
+              <View style={[ui.row, { gap: 6 }]}>
+                <Text style={[ui.label, { color: '#0d685c', flexShrink: 1 }]} numberOfLines={1}>
+                  {j.title}
+                </Text>
+                <Icon name="arrow" color="#0A6B60" size={17} />
+              </View>
+              <Text style={[ui.meta, { color: '#366d66' }]} numberOfLines={1}>
+                {n >= total
+                  ? `Đã xong cả ${total} bước`
+                  : n
+                    ? `Đã xong ${n} trên ${total} bước`
+                    : `${total} bước, khoảng ${minutesOf(j)} phút`}
+              </Text>
+            </View>
+            <View style={{ flex: 1, height: '100%' }}>
+              <StepArt step={j.steps[0].key} />
+            </View>
+          </Tap>
+        );
+      })}
+    </View>
+  );
+}
 export default function Home({ app }) {
-  const { site, building, items, choose, visit, setPanel, quick, viewMap } = app;
+  const { site, building, items, choose, visit, setPanel, quick, viewMap, openJourney, journeyDone } = app;
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const compact = width < 360,
@@ -125,7 +160,7 @@ export default function Home({ app }) {
     >
       <View
         style={{
-          backgroundColor: clinic ? '#b7e8f0' : '#b6e1ff',
+          backgroundColor: clinic ? '#94e9dd' : '#c5f0eb',
           paddingTop: top,
           height: top + artH,
           overflow: 'hidden',
@@ -140,7 +175,7 @@ export default function Home({ app }) {
         <View style={[ui.between, { paddingHorizontal: 18, paddingTop: 6 }]}>
           <View style={[ui.row, { gap: 7 }]}>
             <Mark />
-            <Text style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.65, color: '#142c48' }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.65, color: '#19433d' }}>
               IndoorMap
             </Text>
           </View>
@@ -161,8 +196,8 @@ export default function Home({ app }) {
                 },
               ]}
             >
-              <Text style={{ fontSize: 14, fontWeight: '600', color: '#163758' }}>Đổi địa điểm</Text>
-              <Icon name="down" color="#163758" size={16} />
+              <Text style={{ fontSize: 14, fontWeight: '600', color: '#11453e' }}>Đổi địa điểm</Text>
+              <Icon name="down" color="#11453e" size={16} />
             </View>
           </Tap>
         </View>
@@ -173,7 +208,7 @@ export default function Home({ app }) {
             style={{
               fontSize: compact ? 22 : width > 410 ? 31 : 27,
               fontWeight: '800',
-              color: '#0d3059',
+              color: '#155149',
               letterSpacing: -1.1,
             }}
           >
@@ -184,10 +219,10 @@ export default function Home({ app }) {
             onPress={() => setPanel(airport ? 'blocks' : 'sites')}
             style={[ui.row, { gap: 4, minHeight: 42, alignSelf: 'flex-start' }]}
           >
-            <Text style={{ color: '#214975', fontSize: compact ? 14 : 15, fontWeight: '600' }}>
-              {blocks[code]} · {areas[code]}
+            <Text style={{ color: '#1a5b53', fontSize: compact ? 14 : 15, fontWeight: '600' }}>
+              {blocks[code]}, {areas[code]}
             </Text>
-            {airport && <Icon name="down" size={16} color="#214975" />}
+            {airport && <Icon name="down" size={16} color="#1a5b53" />}
           </Tap>
         </View>
       </View>
@@ -202,7 +237,9 @@ export default function Home({ app }) {
         }}
       >
         <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
-        <View style={[ui.between, { marginTop: gap - 3, minHeight: 34, marginBottom: 10 }]}>
+        <Text style={[ui.head, { marginTop: gap - 3, marginBottom: 12 }]}>Quy trình</Text>
+        <Journeys site={site} done={journeyDone} open={openJourney} />
+        <View style={[ui.between, { marginTop: gap + 2, minHeight: 34, marginBottom: 10 }]}>
           <Text style={ui.head}>{groups[site.primary][0]}</Text>
           {list.length > 8 && (
             <Tap onPress={() => choose(site.primary)} style={[ui.row, { gap: 2, minHeight: 36 }]} hitSlop={5}>
@@ -220,7 +257,7 @@ export default function Home({ app }) {
                   <Tap key={p.uid} label={p.name} style={styles.destination} onPress={() => visit(p)}>
                     <Text
                       style={{
-                        color: '#1356b4',
+                        color: '#0A6B60',
                         fontSize: airport ? 19 : clinic ? 15 : 16,
                         lineHeight: 23,
                         fontWeight: '600',
@@ -244,12 +281,12 @@ export default function Home({ app }) {
         <Tap onPress={viewMap} style={[styles.banner, { marginTop: gap + 2 }]}>
           <View style={{ flex: 1.15, paddingLeft: 17, gap: 4 }}>
             <View style={[ui.row, { gap: 6 }]}>
-              <Text style={[ui.label, { color: '#114885', flexShrink: 1 }]}>
+              <Text style={[ui.label, { color: '#0d685c', flexShrink: 1 }]}>
                 Bản đồ {blocks[code].toLowerCase().replace(code.toLowerCase(), code)}
               </Text>
-              <Icon name="arrow" color="#155abd" size={17} />
+              <Icon name="arrow" color="#0A6B60" size={17} />
             </View>
-            <Text style={[ui.meta, { color: '#45698c' }]}>{building.floors.length} tầng</Text>
+            <Text style={[ui.meta, { color: '#366d66' }]}>{building.floors.length} tầng</Text>
           </View>
           <View style={{ flex: 1, height: '100%' }}>
             <MapArt />
@@ -264,8 +301,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 50,
     borderWidth: 1,
-    borderColor: '#d5e4fa',
-    backgroundColor: '#f3f8ff',
+    borderColor: '#CDEBE5',
+    backgroundColor: '#EEF8F6',
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -277,6 +314,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 18,
     height: 86,
-    backgroundColor: '#e7f2ff',
+    backgroundColor: '#E2F6F2',
   },
 });

@@ -7,6 +7,8 @@ export const venues = [
     kind: 'Sân bay',
     icon: 'plane',
     buildings: ['T1', 'T2', 'T3'],
+    // Toạ độ tâm từng toà nhà (WGS84), tính từ geo của mặt bằng.
+    spots: { T1: [10.81383, 106.66215], T2: [10.81667, 106.66352], T3: [10.81142, 106.65385] },
     primary: 'gate',
     quick: ['procedure', 'restroom', 'food', 'transport', 'service'],
     hint: 'Tìm cửa, quầy, tiện ích',
@@ -17,6 +19,7 @@ export const venues = [
     kind: 'Trường học',
     icon: 'school',
     buildings: ['E'],
+    spots: { E: [10.82215, 106.68685] },
     primary: 'classroom',
     quick: ['library', 'lab', 'office', 'restroom'],
     hint: 'Tìm phòng, thư viện',
@@ -27,6 +30,8 @@ export const venues = [
     kind: 'Bệnh viện',
     icon: 'hospital',
     buildings: ['A'],
+    // Bệnh viện mẫu, toạ độ chỉ để thử.
+    spots: { A: [10.79085, 106.67725] },
     primary: 'clinic',
     quick: ['reception', 'testing', 'payment', 'pharmacy'],
     hint: 'Tìm khoa, dịch vụ',
@@ -53,7 +58,7 @@ export const groups = {
   testing: ['Xét nghiệm', 'lab'],
   pharmacy: ['Nhà thuốc', 'pill'],
 };
-export const locationOf = (p) => blocks[p.building] + ' · ' + floorName(p.level);
+export const locationOf = (p) => blocks[p.building] + ', ' + floorName(p.level);
 export const fold = (text) =>
   text
     .toLowerCase()

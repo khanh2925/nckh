@@ -4,16 +4,17 @@ import Svg, { G, Path, Circle, Polyline } from 'react-native-svg';
 import { ui, blue, Tap, Square } from './Kit';
 import Icon from '../Icon';
 import { groups } from './catalog';
+import TileLayer from '../map/TileLayer';
 
 const webGestureStyle = { touchAction: 'none', flexShrink: 1 };
 const colors = {
-  gate: '#deebff',
+  gate: '#ECEEF2',
   food: '#ffead1',
   restroom: '#c7efe6',
-  transport: '#e0e4ef',
+  transport: '#E5E7EB',
   procedure: '#fff0ca',
   clinic: '#d9f1ed',
-  classroom: '#deebff',
+  classroom: '#ECEEF2',
 };
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 function frame(points, width, height) {
@@ -116,9 +117,9 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
           fill={
             fill === 'none'
               ? 'none'
-              : colors[group] || (fill === '#FFFFFF' ? '#fff' : fill === '#E7EEFB' ? '#ddecfa' : '#e0e7ee')
+              : colors[group] || (fill === '#FFFFFF' ? '#fff' : fill === '#E7EEFB' ? '#E9EBEF' : '#E3E5EA')
           }
-          stroke={line ? '#a9bcca' : 'none'}
+          stroke={line ? '#B7BDC6' : 'none'}
           strokeWidth={line === 2 ? 1.5 : 0.7}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
@@ -130,12 +131,15 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
     <View
       style={[
         ui.flex,
-        { backgroundColor: '#edf2f4', overflow: 'hidden' },
+        { backgroundColor: '#EEF0F3', overflow: 'hidden' },
         Platform.OS === 'web' && webGestureStyle,
       ]}
       onLayout={(e) => setBox(e.nativeEvent.layout)}
       {...responders.panHandlers}
     >
+      {floor.geo && (
+        <TileLayer geo={floor.geo} view={{ S: scale, tx: x, ty: y }} base={base.s} W={width} H={height} />
+      )}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg width={width} height={height}>
           <G transform={'translate(' + x + ' ' + y + ') scale(' + scale + ')'}>{shapes}</G>
@@ -163,11 +167,9 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
           ? blue
           : here
             ? '#057966'
-            : p.cat === 'food'
-              ? '#ab570e'
-              : p.cat === 'restroom'
-                ? '#007f78'
-                : '#355c84';
+            : p.cat === 'food' || p.cat === 'restroom'
+              ? '#0A6B60'
+              : '#3E4A57';
         const tag = p.cat === 'gate' || p.cat === 'classroom' || p.cat === 'clinic';
         return (
           <Tap

@@ -16,7 +16,7 @@ const MAX_TILES = 64;
 // z <= 1.2: thấy rõ phố; z >= 3: nền gần như xám trơn, thôi tải ô.
 const fade = (z) => Math.min(1, Math.max(0, (z - 1.2) / 1.8));
 
-function TileLayer({ geo, view, base, W, H }) {
+function TileLayer({ geo, view, base, W, H, wash = 0.28 }) {
   const f = fade(view.S / base);
   const tiles = useMemo(() => {
     if (f >= 0.97) return [];
@@ -61,7 +61,7 @@ function TileLayer({ geo, view, base, W, H }) {
         />
       ))}
       {/* Làm dịu màu nền phố để mặt bằng nổi lên (giống .wf-tiles-base trên web). */}
-      <View style={[StyleSheet.absoluteFill, s.wash, { opacity: 0.28 + 0.72 * f }]} />
+      <View style={[StyleSheet.absoluteFill, s.wash, { opacity: wash + (1 - wash) * f }]} />
     </View>
   );
 }
