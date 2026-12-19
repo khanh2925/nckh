@@ -1,5 +1,7 @@
 // Tìm đường trong một tầng bằng Dijkstra trên đồ thị lối đi (giống KI-03), rồi chia thành các bước.
 // Khác tầng: đi tới thang gần nhất ở tầng hiện tại, lên/xuống, rồi đi tiếp ở tầng đích.
+import { campusFloor, campusLink } from './campus';
+import { points, blocks } from './catalog';
 import { BUILDINGS, categoryOf } from './venue';
 
 const WALK = 1.2; // m/giây
@@ -83,7 +85,8 @@ function buildGraph(code, liftOnly) {
     const m = f.mpp;
     const ids = f.walk.n.map(([x, y]) => add({ x, y, level: f.level }));
     walkIds.set(f.level, ids);
-    for (const [i, j] of f.walk.e) link(ids[i], ids[j], Math.hypot(f.walk.n[i][0] - f.walk.n[j][0], f.walk.n[i][1] - f.walk.n[j][1]) * m);
+    for (const [i, j] of f.walk.e)
+      link(ids[i], ids[j], Math.hypot(f.walk.n[i][0] - f.walk.n[j][0], f.walk.n[i][1] - f.walk.n[j][1]) * m);
     // Nối các mảnh lối đi bị đứt gần nhau.
     const par = ids.map((_, i) => i);
     const find = (x) => (par[x] === x ? x : (par[x] = find(par[x])));
@@ -146,7 +149,7 @@ function shortest(adj, starts, goals) {
     heap = [];
   const push = (d, u) => {
     heap.push([d, u]);
-    for (let i = heap.length - 1; i > 0; ) {
+    for (let i = heap.length - 1; i > 0;) {
       const p = (i - 1) >> 1;
       if (heap[p][0] <= heap[i][0]) break;
       [heap[p], heap[i]] = [heap[i], heap[p]];
@@ -158,7 +161,7 @@ function shortest(adj, starts, goals) {
       last = heap.pop();
     if (heap.length) {
       heap[0] = last;
-      for (let i = 0; ; ) {
+      for (let i = 0; ;) {
         const l = 2 * i + 1,
           r = l + 1;
         let m = i;
@@ -201,7 +204,7 @@ function shortest(adj, starts, goals) {
 
 // from, to: { building, level, x, y, name? }
 export function planRoute(from, to, { liftOnly = false } = {}) {
-  if (from.building !== to.building) return null;
+  if (from.building !== to.building) return linkBuildings(from, to, liftOnly);
   const f0 = floorOf(from.building, from.level),
     f1 = floorOf(to.building, to.level);
   if (!f0 || !f1) return null;
@@ -209,7 +212,10 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
   // Gắn điểm đi, điểm đến vào vài nút lối đi gần nhất để không kẹt ở một mảnh nhỏ.
   // Điểm nằm ngay trên một nút (phòng có nút riêng nối ra cửa) thì chỉ đi qua nút đó, không cắt tường sang phòng bên.
   const attach = (p, f) => {
-    const near = nearest(walkIds.get(f.level), nodes, p, 4).map((id) => [id, Math.sqrt(d2(nodes[id], p)) * f.mpp]);
+    const near = nearest(walkIds.get(f.level), nodes, p, 4).map((id) => [
+      id,
+      Math.sqrt(d2(nodes[id], p)) * f.mpp,
+    ]);
     return near[0] && near[0][1] < 0.5 ? near.slice(0, 1) : near;
   };
   const ids = shortest(adj, attach(from, f0), attach(to, f1));
@@ -225,7 +231,7 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
         cur.lift = nodes[ids[k - 1]].lift;
         legs.push(cur);
       }
-      cur = { floor: floorOf(from.building, node.level), pts: [] };
+      cur = { floor: floorOf(from.building, node.level), pts: [], arrival: node.lift };
     }
     cur.pts.push({ x: node.x, y: node.y });
   }
@@ -235,7 +241,11 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
   const steps = [];
   let meters = 0;
   legs.forEach((leg, i) => {
-    const st = stepsOf(leg.floor, leg.pts, to).map((s) => ({ ...s, level: leg.floor.level }));
+    const st = stepsOf(leg.floor, leg.pts, to).map((s) => ({
+      ...s,
+      building: from.building,
+      level: leg.floor.level,
+    }));
     steps.push(...st);
     meters += st.reduce((a, s) => a + s.m, 0);
     const next = legs[i + 1];
@@ -248,11 +258,75 @@ export function planRoute(from, to, { liftOnly = false } = {}) {
         text: `${lift.type === 'elevator' ? 'Đi thang máy' : lift.type === 'escalator' ? 'Đi thang cuốn' : 'Đi thang bộ'} ${up ? 'lên' : 'xuống'} Tầng ${lv === 0 ? 'trệt' : lv}`,
         m: 0,
         at: leg.pts[leg.pts.length - 1],
+        building: from.building,
         level: leg.floor.level,
         transfer: { from: leg.floor.level, to: lv, lift: lift.type === 'elevator' },
       });
     }
   });
-  steps.push({ icon: 'flag', text: `Tới ${to.name || 'nơi cần đến'}`, m: 0, at: to, level: to.level });
-  return { legs, steps, meters, minutes: Math.max(1, Math.round(meters / WALK / 60)) };
+  steps.push({
+    icon: 'flag',
+    text: `Tới ${to.name || 'nơi cần đến'}`,
+    m: 0,
+    at: to,
+    building: to.building,
+    level: to.level,
+  });
+  return { legs, steps, meters, minutes: travelMinutes(meters, steps) };
+}
+
+function linkBuildings(from, to, liftOnly) {
+  if (!from.building.startsWith('IUH_') || !to.building.startsWith('IUH_')) return null;
+  const entrance = (code) => points.find((p) => p.building === code && p.type === 'entrance');
+  const exit = entrance(from.building),
+    entry = entrance(to.building);
+  const pts = campusLink(from.building, to.building, shortest);
+  if (!exit || !entry || !pts) return null;
+  const first = planRoute(from, exit, { liftOnly });
+  const last = planRoute(entry, to, { liftOnly });
+  if (!first || !last) return null;
+  first.legs[first.legs.length - 1].exit = exit;
+  last.legs[0].entry = entry;
+  const outdoor = { floor: campusFloor, pts, from: exit, to: entry };
+  const metersOutside = Math.round(
+    pts.slice(1).reduce((n, p, i) => n + Math.sqrt(d2(pts[i], p)), 0) * campusFloor.mpp,
+  );
+  const meters = first.meters + last.meters + metersOutside;
+  const steps = [
+    ...first.steps.slice(0, -1),
+    {
+      outdoor: true,
+      at: pts[0],
+      m: metersOutside,
+      icon: 'map',
+      text: 'Đi đến ' + blocks[to.building] + ' · ' + metersOutside + ' m',
+    },
+    {
+      level: entry.level,
+      building: entry.building,
+      at: entry,
+      m: 0,
+      icon: 'entry',
+      text: 'Vào ' + blocks[to.building],
+    },
+    ...last.steps,
+  ];
+  return {
+    legs: [...(from.uid === exit.uid ? [] : first.legs), outdoor, ...last.legs],
+    steps,
+    meters,
+    campus: true,
+    minutes: travelMinutes(meters, steps),
+  };
+}
+
+// Ước tính cho bản mẫu, gồm thời gian chờ và di chuyển theo chiều dọc.
+function travelMinutes(meters, steps) {
+  let seconds = meters / WALK;
+  for (const { transfer: t } of steps) {
+    if (!t) continue;
+    const levels = Math.abs(t.to - t.from);
+    seconds += t.lift ? 35 + levels * 5 : levels * 25;
+  }
+  return Math.max(1, Math.ceil(seconds / 60));
 }

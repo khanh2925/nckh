@@ -100,7 +100,10 @@ export default function World({ app }) {
       S,
     };
   };
-  const [view, setView] = useState(null);
+  const [view, setView] = useState(app.worldView.current);
+  useEffect(() => {
+    app.worldView.current = view;
+  }, [view]);
   const v = view || fitAll();
   const latest = useRef(v);
   latest.current = v;
@@ -155,6 +158,10 @@ export default function World({ app }) {
     }
   }
   useEffect(() => {
+    if (view) {
+      if (!app.me) setStatus('denied');
+      return;
+    }
     if (!app.me) locate(true);
     else if (near) flyTo(near.at, 700);
   }, []);
@@ -180,37 +187,23 @@ export default function World({ app }) {
   );
   const sx = (p) => (p[0] - v.cx) * v.S + W / 2,
     sy = (p) => -(p[1] - v.cy) * v.S + H / 2;
-  // Xa thì một ghim cho mỗi địa điểm. Gần thì toà vẽ thành khối màu; các toà còn đủ chỗ thì mỗi toà một ghim,
-  // các toà sát nhau (như khuôn viên trường) thì một ghim cho cả địa điểm và tên toà ghi nhỏ trên khối.
+  // Gom khuôn viên thành một ghim. Chỉ tách các nhà ga khi đã đủ chỗ.
   const close = v.S > 0.25;
-  const tags = [];
-  const pins = close
-    ? venues.flatMap((x) => {
-        const bs = x.buildings.map((code) => ({
-          key: x.key + code,
-          v: x,
-          code,
-          p: merc(x.spots[code]),
-          label: x.buildings.length > 1 ? blocks[code] : x.title,
-        }));
-        const pts = bs.map((b) => [sx(b.p), sy(b.p)]);
-        const crowded = pts.some((p, i) =>
-          pts.some((q, j) => j > i && Math.abs(p[0] - q[0]) < 130 && Math.abs(p[1] - q[1]) < 48),
-        );
-        if (!crowded) return bs;
-        const one = { key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title };
-        const taken = [{ a: sx(one.p) + 50, b: sy(one.p), w: 150 }];
-        for (const b of bs) {
-          const a = sx(b.p),
-            y = sy(b.p),
-            w = b.label.length * 7.4 + 20;
-          if (taken.some((t) => Math.abs(t.a - a) < (t.w + w) / 2 + 2 && Math.abs(t.b - y) < 26)) continue;
-          taken.push({ a, b: y, w });
-          tags.push({ ...b, a, y });
-        }
-        return [one];
-      })
-    : venues.map((x) => ({ key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title }));
+  const pins = venues.flatMap((x) => {
+    const one = { key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title };
+    if (!close || x.ground || x.buildings.length === 1) return [one];
+    const parts = x.buildings.map((code) => ({
+      key: x.key + code,
+      v: x,
+      code,
+      p: merc(x.spots[code]),
+      label: blocks[code],
+    }));
+    const crowded = parts.some(({ p }, i) =>
+      parts.slice(i + 1).some(({ p: q }) => Math.abs(sx(p) - sx(q)) < 130 && Math.abs(sy(p) - sy(q)) < 48),
+    );
+    return crowded ? [one] : parts;
+  });
   const enter = (x, code) => app.enter(x, code);
   const mine = me && merc(me);
 
@@ -231,22 +224,43 @@ export default function World({ app }) {
           base={Infinity}
           W={W}
           H={H}
-          wash={v.S > 0.1 ? 0.72 : 0.38}
+          wash={v.S > 0.1 ? 0.52 : 0.44}
         />
-        {v.S > 0.04 && (
+        {v.S > 0.12 && (
           <Svg width={W} height={H} style={StyleSheet.absoluteFill} pointerEvents="none">
+            {venues
+              .filter((x) => x.ground)
+              .map((x) => {
+                const g = x.ground.geo;
+                const tx = (g[0] - v.cx) * v.S + W / 2,
+                  ty = (v.cy - g[1]) * v.S + H / 2;
+                return (
+                  <Path
+                    key={x.key}
+                    d={x.ground.campus}
+                    transform={`translate(${tx} ${ty}) scale(${g[2] * v.S})`}
+                    fill="#dcede0"
+                    stroke="#86b2a4"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
             {FOOTPRINTS.map((f) => {
               const [g0, g1, ux, ds, a0, a1] = f.geo;
               const tx = (g0 - a0 * ux - v.cx) * v.S + W / 2,
                 ty = -(g1 + a1 * ux * ds - v.cy) * v.S + H / 2;
               return (
-                <G key={f.v.key + f.code} transform={`translate(${tx} ${ty}) scale(${ux * v.S} ${ux * ds * v.S})`}>
+                <G
+                  key={f.v.key + f.code}
+                  transform={`translate(${tx} ${ty}) scale(${ux * v.S} ${ux * ds * v.S})`}
+                >
                   {f.d.map((d, i) => (
                     <Path
                       key={i}
-                      d={d}
-                      fill={brand}
-                      fillOpacity={0.78}
+                      d={String(d)}
+                      fill="#89b6af"
+                      fillOpacity={0.62}
                       stroke="#fff"
                       strokeWidth={1.5}
                       vectorEffect="non-scaling-stroke"
@@ -256,20 +270,6 @@ export default function World({ app }) {
               );
             })}
           </Svg>
-        )}
-        {tags.map((t) =>
-          t.a < 40 || t.a > W - 40 || t.y < 20 || t.y > H - 20 ? null : (
-            <Tap
-              key={'t' + t.key}
-              label={t.label}
-              onPress={() => enter(t.v, t.code)}
-              style={[styles.tag, { left: t.a - 45, top: t.y - 15 }]}
-            >
-              <Text style={styles.tagText} numberOfLines={1}>
-                {t.label}
-              </Text>
-            </Tap>
-          ),
         )}
         {mine && (
           <View pointerEvents="none" style={[styles.me, { left: sx(mine) - 11, top: sy(mine) - 11 }]}>
@@ -286,7 +286,14 @@ export default function World({ app }) {
               key={x.key}
               label={x.label}
               onPress={() => enter(x.v, x.code)}
-              style={[styles.pin, { left: a - 20, top: b - 20 }, hot && styles.nearestPin]}
+              style={[
+                styles.pin,
+                {
+                  left: clamp(a - (x.v.ground && close ? 65 : 20), 5, W - (pinOnly && !close ? 49 : 149)),
+                  top: b - (x.v.ground && close ? 66 : 20),
+                },
+                hot && styles.nearestPin,
+              ]}
             >
               <View style={[styles.pinDot, { backgroundColor: venueColors[x.v.key] }]}>
                 <Icon name={x.v.icon} size={20} filled color="#fff" />
@@ -308,7 +315,7 @@ export default function World({ app }) {
       <View style={[styles.topbar, { top: top + 10 }]} pointerEvents="box-none">
         <Tap
           label="Tìm địa điểm"
-          onPress={() => app.setPanel('sites')}
+          onPress={() => app.choose()}
           style={[styles.float, ui.flex, ui.row, { paddingHorizontal: 16, gap: 10 }]}
         >
           <Icon name="search" size={21} color={muted} />
@@ -328,7 +335,7 @@ export default function World({ app }) {
         <Square
           name="locate"
           label="Vị trí của tôi"
-          onPress={() => (me ? flyTo(near ? near.at : me, 700) : locate(true))}
+          onPress={() => (me ? flyTo(me, 500) : locate(true))}
           style={styles.float}
           color={me ? brand : ink}
         />
@@ -373,7 +380,7 @@ export default function World({ app }) {
                   </Text>
                   <Text style={ui.meta} numberOfLines={1}>
                     {row.v.kind},{' '}
-                    {first || row.v.buildings.length === 1
+                    {(first && !row.v.ground) || row.v.buildings.length === 1
                       ? blocks[row.code]
                       : row.v.buildings.length + ' ' + row.v.unit}
                   </Text>
@@ -432,17 +439,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinLabel: { paddingRight: 9, maxWidth: 150 },
-  tag: { position: 'absolute', width: 90, height: 30, alignItems: 'center', justifyContent: 'center' },
-  tagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#fff',
-    lineHeight: 22,
-    paddingHorizontal: 8,
-    borderRadius: 11,
-    overflow: 'hidden',
-    backgroundColor: '#00463FD9',
-  },
   pinText: { fontSize: 14, fontWeight: '700', color: ink },
   me: {
     position: 'absolute',

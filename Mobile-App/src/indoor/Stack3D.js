@@ -66,7 +66,8 @@ export function pathPoints(d, out) {
 
 function bounds(floors) {
   const pts = [];
-  for (const f of floors) for (const [fill, , d] of f.shapes) if (fill !== 'none' && d.length > 8) pathPoints(d, pts);
+  for (const f of floors)
+    for (const [fill, , d] of f.shapes) if (fill !== 'none' && d.length > 8) pathPoints(d, pts);
   if (pts.length < 2) for (const f of floors) pts.push(...f.pois.map((p) => [p.x, p.y]));
   const xs = pts.map((p) => p[0]),
     ys = pts.map((p) => p[1]);
@@ -76,29 +77,33 @@ function bounds(floors) {
     bottom = Math.max(...ys);
   const padX = (right - left) * 0.02,
     padY = (bottom - top) * 0.02;
-  return { cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left + 2 * padX, h: bottom - top + 2 * padY };
+  return {
+    cx: (left + right) / 2,
+    cy: (top + bottom) / 2,
+    w: right - left + 2 * padX,
+    h: bottom - top + 2 * padY,
+  };
 }
 
-export default function Stack3D({ building, level, route, onPick }) {
+export default function Stack3D({ building, level, route, onPick, onLevels }) {
   const [box, setBox] = useState({ width: 360, height: 520 });
   const { width, height } = box;
   // Tầng thấp ở dưới cùng.
   const floors = useMemo(() => [...building.floors].sort((a, b) => a.level - b.level), [building]);
   const b = useMemo(() => bounds(floors), [floors]);
   // Nhà dài thì xoay ít để tận dụng bề ngang màn hình, nhà vuông thì xoay nhiều cho rõ khối.
-  const TURN = b.w > 1.4 * b.h ? -14 : 30;
+  const TURN = b.w > 1.4 * b.h ? -14 : 5;
   const COS = Math.cos((TURN * Math.PI) / 180),
     SIN = Math.sin((TURN * Math.PI) / 180);
 
   // Nhà nhiều tầng: chỉ trải rộng các tầng cần xem (tầng đang xem và hai tầng kề, tầng tuyến đường
   // đi qua, tầng người dùng vừa mở), các tầng còn lại ép thành lát mỏng có nhãn gộp.
-  const [focus, setFocus] = useState(null);
+
   const legs = useMemo(() => route?.legs || [], [route]);
   const rows = useMemo(() => {
+    if (legs.length) return floors.filter((f) => legs.some((l) => l.floor === f)).map((floor) => ({ floor }));
     if (floors.length <= MAX_OPEN) return floors.map((f) => ({ floor: f }));
-    const key = new Set([level, ...legs.map((l) => l.floor.level)]);
-    for (const c of focus == null ? [level] : [level, focus])
-      for (const d of [-1, 0, 1]) key.add(c + d);
+    const key = new Set([level - 1, level, level + 1]);
     const out = [];
     for (const f of floors) {
       if (key.has(f.level)) out.push({ floor: f });
@@ -106,14 +111,14 @@ export default function Stack3D({ building, level, route, onPick }) {
       else out.push({ group: [f] });
     }
     return out;
-  }, [floors, level, legs, focus]);
+  }, [floors, level, legs]);
 
-  const left = 28; // nhãn tầng nằm đè lên mép trái của tấm
+  const left = 64; // nhãn tầng nằm đè lên mép trái của tấm
   const slabW = b.w * Math.abs(COS) + b.h * Math.abs(SIN),
     slabH = (b.w * Math.abs(SIN) + b.h * Math.abs(COS)) * TILT;
   const k = rows.filter((r) => r.floor).length,
     g = rows.length - k;
-  const room = height - 40 - THIN * g;
+  const room = Math.max(40, height - 40 - THIN * g);
   const s = Math.min((width - left - 8) / slabW, room / (slabH * (1 + 0.55 * (k - 1))));
   const h = slabH * s;
   const gap = k > 1 ? Math.min(h * 1.05, (room - h) / (k - 1)) : 0;
@@ -159,11 +164,18 @@ export default function Stack3D({ building, level, route, onPick }) {
             // Mép dưới của sàn để tấm có độ dày.
             edge: f.shapes
               .filter(([, line]) => line === 2)
-              .map(([, , d], j) => <Path key={j} d={d} fill="#B9C0CA" />),
+              .map(([, , d], j) => <Path key={j} d={d} fill="#91a8b4" />),
             plate: f.shapes
               .filter(([, line]) => line === 2)
               .map(([, , d], j) => (
-                <Path key={j} d={d} fill="#DDE1E7" stroke="#A9B1BC" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
+                <Path
+                  key={j}
+                  d={d}
+                  fill="#DDE1E7"
+                  stroke="#A9B1BC"
+                  strokeWidth={0.8}
+                  vectorEffect="non-scaling-stroke"
+                />
               )),
             dots: f.pois.filter((p) => mapColors[categoryOf(p)]),
           },
@@ -202,14 +214,16 @@ export default function Stack3D({ building, level, route, onPick }) {
           const sl = slabs.get(r.floor.level);
           const on = r.floor.level === level;
           return (
-            <G key={r.floor.level} opacity={on ? 1 : 0.62}>
-              <G transform={`translate(0 ${Math.max(3, h * 0.035)})`}>
+            <G key={r.floor.level} opacity={on || legs.length ? 1 : 0.68}>
+              <G transform={`translate(0 ${Math.max(3, h * 0.055)})`}>
                 <G transform={transform(y)}>{sl.edge}</G>
               </G>
               <G transform={transform(y)}>{sl.shapes}</G>
               {sl.dots.map((p) => {
                 const q = project(p, y);
-                return <Circle key={p.id} cx={q.X} cy={q.Y} r={on ? 2.6 : 1.8} fill={mapColors[categoryOf(p)]} />;
+                return (
+                  <Circle key={p.id} cx={q.X} cy={q.Y} r={on ? 2.6 : 1.8} fill={mapColors[categoryOf(p)]} />
+                );
               })}
             </G>
           );
@@ -233,16 +247,26 @@ export default function Stack3D({ building, level, route, onPick }) {
             const a = project(legs[k].pts[legs[k].pts.length - 1], yLevel.get(legs[k].floor.level));
             const c = project(leg.pts[0], yLevel.get(leg.floor.level));
             return (
-              <Line
-                key={'lift' + k}
-                x1={a.X}
-                y1={a.Y}
-                x2={c.X}
-                y2={c.Y}
-                stroke={brand}
-                strokeWidth={3}
-                strokeDasharray="5 4"
-              />
+              <G key={'lift' + k}>
+                <Line
+                  x1={a.X}
+                  y1={a.Y}
+                  x2={c.X}
+                  y2={c.Y}
+                  stroke={brand}
+                  strokeWidth={3}
+                  strokeDasharray="5 4"
+                />
+                <Path
+                  d="M-6 4 L0 -3 L6 4"
+                  fill="none"
+                  strokeWidth={3.5}
+                  stroke={brand}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  transform={`translate(${(a.X + c.X) / 2} ${(a.Y + c.Y) / 2}) rotate(${(Math.atan2(c.Y - a.Y, c.X - a.X) * 180) / Math.PI + 90})`}
+                />
+              </G>
             );
           })}
         {legs.length > 0 &&
@@ -266,7 +290,7 @@ export default function Stack3D({ building, level, route, onPick }) {
             <Tap
               key={'g' + r.group[0].level}
               label={'Mở ' + range(r.group)}
-              onPress={() => setFocus(r.group[Math.floor(r.group.length / 2)].level)}
+              onPress={onLevels}
               style={[styles.band, { top: y - THIN / 2, height: THIN }]}
             >
               <View style={[styles.tag, styles.tagGroup]}>
@@ -283,7 +307,7 @@ export default function Stack3D({ building, level, route, onPick }) {
             key={f.level}
             label={'Xem ' + floorName(f.level)}
             onPress={() => onPick(f.level)}
-            style={[styles.band, { top: y - gap / 2, height: Math.max(gap, 40) }]}
+            style={[styles.band, { top: y - Math.max(gap, 40) / 2, height: Math.max(gap, 40) }]}
           >
             <View style={[styles.tag, on && { backgroundColor: brand }]}>
               <Text style={[ui.action, on && { color: 'white' }]} numberOfLines={1}>
@@ -312,5 +336,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  tagGroup: { minHeight: 28, backgroundColor: '#F7F8FA', shadowOpacity: 0, elevation: 0, borderWidth: 1, borderColor: '#D9DEE4' },
+  tagGroup: {
+    minHeight: 28,
+    backgroundColor: '#F7F8FA',
+    shadowOpacity: 0,
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#D9DEE4',
+  },
 });

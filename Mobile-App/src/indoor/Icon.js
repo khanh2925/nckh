@@ -18,6 +18,7 @@ import { StackIcon } from 'phosphor-react-native/src/icons/Stack';
 import { AirplaneTakeoffIcon } from 'phosphor-react-native/src/icons/AirplaneTakeoff';
 import { IdentificationCardIcon } from 'phosphor-react-native/src/icons/IdentificationCard';
 import { ForkKnifeIcon } from 'phosphor-react-native/src/icons/ForkKnife';
+import { StairsIcon } from 'phosphor-react-native/src/icons/Stairs';
 import { ElevatorIcon } from 'phosphor-react-native/src/icons/Elevator';
 import { StorefrontIcon } from 'phosphor-react-native/src/icons/Storefront';
 import { BooksIcon } from 'phosphor-react-native/src/icons/Books';
@@ -77,6 +78,7 @@ const glyphs = {
   ticket: IdentificationCardIcon,
   food: ForkKnifeIcon,
   elevator: ElevatorIcon,
+  stairs: StairsIcon,
   store: StorefrontIcon,
   book: BooksIcon,
   lab: FlaskIcon,

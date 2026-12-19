@@ -10,6 +10,7 @@ import {
   KeyboardAvoidingView,
   StatusBar,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
@@ -18,39 +19,81 @@ import { floorName } from './venue';
 import Stack3D from './Stack3D';
 import { planRoute, floorOf } from './route';
 import { ui, brand, muted, border, Tap, Square, Button, Heading, Sheet, PlaceRow, Entry, Field } from './Kit';
-import { venues, groups, points, blocks, areas, locationOf, buildingOf, search } from './catalog';
+import { fold, venues, groups, points, blocks, areas, locationOf, buildingOf, search } from './catalog';
 import Home, { SearchBar, Shortcuts } from './Home';
 import Plan from './Plan';
 import Journey from './Journey';
 import World from './World';
+import { campusFloor } from './campus';
+import { LevelRail, RouteSegments } from './MapControls';
 
 function Find({ app, originMode }) {
-  const { building, site, items, visit, back, category, setFrom, all, origin, dest } = app;
+  const { site, items, visit, back, category, setFrom, all, origin, dest } = app;
   const query = app.query,
     setQuery = app.setQuery;
   const cat = category,
     setCat = app.setCategory;
+  const world = !originMode && app.beforeSearch === 'world';
+  const pool = world ? points : all;
   const filtered = originMode
-    ? items.filter((p) => p.uid !== dest?.uid)
+    ? (site.ground ? all : items).filter((p) => p.uid !== dest?.uid)
     : cat
-      ? items.filter((p) => p.cat === cat)
-      : all;
+      ? pool.filter((p) => p.cat === cat)
+      : pool;
+  const q = fold(query.trim());
   const list = search(filtered, query);
-  const menu = !originMode && !cat && !query.trim();
+  const menu = !originMode && !cat && !q;
+  const sites = world ? venues.filter((v) => fold(v.title + ' ' + v.kind).includes(q)) : [];
+  const matches =
+    !originMode && !cat && q
+      ? (world ? venues : [site]).flatMap((v) =>
+          v.buildings.filter((c) => fold(blocks[c] + ' ' + areas[c]).includes(q)).map((c) => ({ v, c })),
+        )
+      : [];
+  const results = (
+    <>
+      {sites.map((v) => (
+        <Entry
+          key={v.key}
+          title={v.title}
+          sub={v.kind}
+          icon={v.icon}
+          onPress={() => app.enter(v, v.buildings[0])}
+        />
+      ))}
+      {matches.map(({ v, c }) => (
+        <Entry
+          key={c}
+          title={blocks[c]}
+          sub={v.title + ' · ' + areas[c]}
+          icon="building"
+          onPress={() => app.openBuilding(v, c)}
+        />
+      ))}
+    </>
+  );
   return (
     <View style={ui.flex}>
       <Heading back={back}>{originMode ? 'Điểm xuất phát' : cat ? groups[cat][0] : 'Tìm địa điểm'}</Heading>
       <View style={{ marginHorizontal: 20, marginBottom: 10 }}>
-        <Field query={query} setQuery={setQuery} hint={originMode ? 'Tên mốc gần bạn' : site.hint} />
+        <Field
+          query={query}
+          setQuery={setQuery}
+          hint={originMode ? 'Tên mốc gần bạn' : world ? 'Tìm địa điểm, tòa nhà, phòng' : site.hint}
+        />
       </View>
       {menu ? (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
-          <Text style={[ui.meta, { marginTop: 8 }]}>
-            {blocks[building.code]}, {areas[building.code]}
-          </Text>
-          {[...new Set([site.primary, ...app.quick, ...items.map((p) => p.cat)])].map((key) => (
-            <Entry key={key} icon={groups[key][1]} title={groups[key][0]} onPress={() => setCat(key)} />
-          ))}
+          {world ? (
+            results
+          ) : (
+            <>
+              <Text style={[ui.meta, { marginTop: 8 }]}>{site.title}</Text>
+              {[...new Set([site.primary, ...app.quick, ...all.map((p) => p.cat)])].map((key) => (
+                <Entry key={key} icon={groups[key][1]} title={groups[key][0]} onPress={() => setCat(key)} />
+              ))}
+            </>
+          )}
         </ScrollView>
       ) : (
         <FlatList
@@ -59,27 +102,34 @@ function Find({ app, originMode }) {
           keyboardShouldPersistTaps="handled"
           keyExtractor={(p) => p.uid}
           contentContainerStyle={ui.content}
+          ListHeaderComponent={results}
           ListEmptyComponent={
-            <View style={{ paddingTop: 42, alignItems: 'center', gap: 16 }}>
-              <Icon name="search" color={muted} size={30} />
-              <Text style={ui.label}>Chưa tìm thấy địa điểm</Text>
-              <Button
-                secondary
-                onPress={() => {
-                  setQuery('');
-                  setCat(null);
-                }}
-              >
-                Xóa bộ lọc
-              </Button>
-            </View>
+            sites.length || matches.length ? null : (
+              <View style={{ paddingTop: 42, alignItems: 'center', gap: 16 }}>
+                <Icon name="search" color={muted} size={30} />
+                <Text style={ui.label}>Chưa tìm thấy địa điểm</Text>
+                <Button
+                  secondary
+                  onPress={() => {
+                    setQuery('');
+                    setCat(null);
+                  }}
+                >
+                  Xóa bộ lọc
+                </Button>
+              </View>
+            )
           }
           renderItem={({ item }) => (
             <Entry
               title={item.name}
               icon={groups[item.cat][1]}
               active={originMode && origin?.uid === item.uid}
-              sub={locationOf(item) + (item.area ? ', ' + item.area : '')}
+              sub={
+                (world ? venues.find((v) => v.buildings.includes(item.building)).title + ', ' : '') +
+                locationOf(item) +
+                (item.area ? ', ' + item.area : '')
+              }
               onPress={() => (originMode ? setFrom(item) : visit(item))}
             />
           )}
@@ -120,29 +170,60 @@ function MapPage({ app }) {
   // Bước đi thang, và bước đầu tiên sau khi ra khỏi thang ở tầng mới.
   const transfer = current?.transfer;
   const arrived = moving && stepIndex > 0 ? route.steps[stepIndex - 1].transfer : null;
-  const visibleLevel = current?.level ?? level;
-  const floor = floorOf(building.code, visibleLevel);
-  const leg = routing ? route.legs.find((x) => x.floor === floor) : null;
-  const selected = dest?.level === visibleLevel && page !== 'map' ? dest : null;
+  const compact = useWindowDimensions().width < 365;
+  const campus = page === 'campus';
+  const [stack, setStack] = useState(false);
+  useEffect(() => {
+    setStack(false);
+  }, [level, route]);
+  const segment = app.segment;
+  const previewTransfer = page === 'route' && !Number.isInteger(segment);
+  const leg = moving
+    ? route.legs.find((l) =>
+        current.outdoor
+          ? l.floor.outdoor
+          : l.floor.building === current.building && l.floor.level === current.level,
+      )
+    : routing
+      ? route.legs[Math.floor(segment)]
+      : null;
+  const floor = campus ? campusFloor : leg?.floor || floorOf(building.code, level);
+  const outdoor = !!floor.outdoor;
+  const visibleLevel = floor.level;
+  const inFloor = (p) => p?.building === floor.building && p?.level === visibleLevel;
+  const selected = outdoor ? leg?.to : leg?.exit || (dest && inFloor(dest) && page !== 'map' ? dest : null);
   const hasSaved = saved.some((p) => p.uid === dest?.uid);
-  const visible = app.items.filter((p) => p.level === visibleLevel);
-  // Các toà khác cùng địa điểm, vẽ mờ quanh toà đang xem khi thu nhỏ bản đồ (chỉ ở trang bản đồ, không khi chỉ đường).
+  const visible = app.all.filter(inFloor);
   const neighbors = useMemo(
     () =>
-      page === 'map'
+      outdoor || page === 'map'
         ? site.buildings
-            .filter((c) => c !== building.code)
+            .filter((c) => outdoor || c !== building.code)
             .map((c) => {
               const b = buildingOf(c);
-              return { code: c, name: blocks[c], floor: b.floors.find((f) => f.level === b.defaultLevel) || b.floors[0] };
+              return { code: c, name: blocks[c], floor: floorOf(c, b.defaultLevel) || b.floors[0] };
             })
         : null,
-    [page, site, building.code],
+    [page, outdoor, site, building.code],
   );
-  // Xem các tầng xếp chồng (3D), chỉ có ở toà nhiều tầng, không dùng khi đang đi bộ.
-  const [stack, setStack] = useState(false);
-  const canStack = building.floors.length > 1 && (page === 'map' || page === 'route');
-  const show3D = stack && canStack;
+  const currentBuilding = outdoor ? null : buildingOf(floor.building);
+  const legs = routing && !outdoor ? route.legs.filter((l) => l.floor.building === floor.building) : [];
+  const canStack =
+    !outdoor &&
+    currentBuilding.floors.length > 1 &&
+    (page === 'map' || (page === 'route' && legs.length > 1));
+  const show3D = canStack && (stack || previewTransfer);
+  const rail = !outdoor && (page === 'map' || detail) && building.floors.length > 1 && !show3D;
+  const pick = (lv) => {
+    if (routing) {
+      const i = route.legs.findIndex((l) => l.floor.building === floor.building && l.floor.level === lv);
+      if (i >= 0) app.setSegment(i);
+    } else app.setLevel(lv);
+    setStack(false);
+  };
+  const title = current?.outdoor
+    ? 'Khuôn viên'
+    : [route?.campus && blocks[floor.building], floorName(visibleLevel)].filter(Boolean).join(' · ');
   return (
     <View style={ui.flex}>
       {moving ? (
@@ -151,7 +232,7 @@ function MapPage({ app }) {
           <View style={ui.flex}>
             <Text style={[ui.head, { color: 'white' }]}>{current.text}</Text>
             <Text style={[ui.meta, { color: '#EDFFFB' }]}>
-              {floorName(visibleLevel)}, bước {stepIndex + 1} trên {route.steps.length}
+              {title}, bước {stepIndex + 1} trên {route.steps.length}
             </Text>
           </View>
         </View>
@@ -168,6 +249,7 @@ function MapPage({ app }) {
             <View style={ui.row}>
               <Icon name="map-pin" color={brand} size={18} />
               <Text style={[ui.label, ui.flex]} numberOfLines={1}>
+                {route.campus && dest.type !== 'entrance' ? blocks[dest.building] + ' · ' : ''}
                 {dest.name}
               </Text>
             </View>
@@ -175,73 +257,105 @@ function MapPage({ app }) {
           <Square name="arrow-up-down" label="Đảo chiều" onPress={swap} />
         </View>
       ) : (
-        <View style={[ui.row, { paddingHorizontal: 10, minHeight: 70, gap: 6 }]}>
+        <View style={[ui.row, { paddingHorizontal: 10, minHeight: 68, gap: 6 }]}>
           <Square name="arrow-left" label="Quay lại" onPress={back} />
-          <Tap style={ui.flex} onPress={() => setPanel(site.buildings.length > 1 ? 'blocks' : 'sites')}>
-            <Text style={ui.label} numberOfLines={1}>
-              {site.title}
-            </Text>
-            <Text style={ui.meta}>
-              {blocks[building.code]}, {areas[building.code]}
-            </Text>
-          </Tap>
           <Tap
-            style={[
-              ui.row,
-              {
-                gap: 6,
-                minHeight: 44,
-                borderRadius: 14,
-                paddingHorizontal: 10,
-                backgroundColor: activeSurface,
-              },
-            ]}
-            onPress={() => setPanel('levels')}
+            style={ui.flex}
+            label={campus ? 'Đổi địa điểm' : 'Chọn tòa nhà'}
+            onPress={() => setPanel(campus || site.buildings.length === 1 ? 'sites' : 'blocks')}
           >
-            <Icon name="layers" size={17} color={brand} />
-            <Text style={ui.action}>{floorName(visibleLevel)}</Text>
-            <Icon name="down" color={brand} size={15} />
+            <View style={[ui.row, { gap: 4 }]}>
+              <Text style={[ui.head, { flexShrink: 1 }]} numberOfLines={1}>
+                {campus ? site.title : blocks[building.code]}
+              </Text>
+              <Icon name="down" size={16} color={muted} />
+            </View>
+            <Text style={ui.meta} numberOfLines={1}>
+              {campus ? (compact ? '' : 'Khuôn viên · ') + site.buildings.length + ' tòa nhà' : site.title}
+            </Text>
           </Tap>
+          {campus ? (
+            <Tap
+              label="Danh sách tòa nhà"
+              onPress={() => setPanel('blocks')}
+              style={[ui.row, { gap: 6, minHeight: 44, paddingHorizontal: 10 }]}
+            >
+              <Icon name="manage" color={brand} size={21} />
+              <Text style={ui.action}>Danh sách</Text>
+            </Tap>
+          ) : (
+            <Tap
+              style={[
+                ui.row,
+                {
+                  gap: 6,
+                  minHeight: 44,
+                  borderRadius: 14,
+                  paddingHorizontal: 10,
+                  backgroundColor: activeSurface,
+                },
+              ]}
+              onPress={() => setPanel('levels')}
+            >
+              <Icon name="layers" size={17} color={brand} />
+              <Text style={ui.action}>{floorName(visibleLevel)}</Text>
+              <Icon name="down" color={brand} size={15} />
+            </Tap>
+          )}
         </View>
+      )}
+      {page === 'route' && route.legs.length > 1 && (
+        <RouteSegments
+          route={route}
+          index={segment}
+          onPick={(i) => {
+            setStack(false);
+            app.setSegment(i);
+          }}
+        />
       )}
       <View style={ui.flex}>
         {show3D ? (
           <Stack3D
-            building={building}
+            building={currentBuilding}
             level={visibleLevel}
-            route={page === 'route' ? route : null}
-            onPick={(lv) => {
-              app.setLevel(lv);
-              setStack(false);
-            }}
+            route={routing ? { legs } : null}
+            onPick={pick}
+            onLevels={() => setPanel('levels')}
           />
         ) : (
-        <Plan
-          key={[building.code, visibleLevel, page, selected?.uid, origin?.uid, stepIndex].join('/')}
-          floor={floor}
-          items={visible}
-          selected={selected}
-          origin={origin?.level === visibleLevel ? origin : null}
-          track={leg?.pts}
-          transfer={leg && route.legs.length > 1 ? leg.lift || leg.pts[0] : null}
-          step={current?.at}
-          onSelect={(p) => (routing ? setPanel('steps') : visit(p))}
-          neighbors={neighbors}
-          title={blocks[building.code]}
-          ground={site.ground}
-          onBuilding={(c) => app.change(site, c)}
-        />
+          <Plan
+            key={[floor.building, page, routing ? floor.id : '', detail ? dest.uid : ''].join('/')}
+            floor={floor}
+            items={visible}
+            selected={selected}
+            origin={outdoor ? leg?.from : leg?.entry || (origin && inFloor(origin) ? origin : null)}
+            track={leg?.pts}
+            transfer={leg?.lift || leg?.arrival || null}
+            step={current?.at}
+            onSelect={(p) => (routing ? setPanel('steps') : visit(p))}
+            neighbors={neighbors}
+            title={blocks[building.code]}
+            ground={site.ground}
+            rail={rail}
+            onCampus={site.ground && page === 'map' ? app.overview : undefined}
+            onBuilding={routing ? undefined : (c) => app.openBuilding(site, c)}
+          />
         )}
+        {rail && <LevelRail building={building} level={level} pick={pick} />}
         {canStack && (
           <Tap
             label={show3D ? 'Xem mặt bằng' : 'Xem các tầng 3D'}
-            onPress={() => setStack(!show3D)}
+            onPress={() => {
+              if (previewTransfer) app.setSegment(Math.floor(segment));
+              setStack(!show3D);
+            }}
             style={[styles.view3d, show3D && { backgroundColor: brand }]}
           >
             <Text style={[styles.view3dText, show3D && { color: 'white' }]}>{show3D ? '2D' : '3D'}</Text>
           </Tap>
         )}
-        {moving && route.legs.length > 1 && (
+        {moving && !outdoor && route.legs.length > 1 && (
           <View pointerEvents="none" style={[styles.floorTag, arrived && styles.floorTagNew]}>
             <Icon name="layers" size={17} color={arrived ? 'white' : brand} />
             <Text style={[ui.action, arrived && { color: 'white' }]}>
@@ -253,20 +367,35 @@ function MapPage({ app }) {
       <View
         style={[
           ui.panel,
-          { borderTopLeftRadius: 0, borderTopRightRadius: 0, paddingHorizontal: 18, paddingTop: 16 },
+          {
+            borderTopLeftRadius: 0,
+            borderTopRightRadius: 0,
+            paddingHorizontal: 16,
+            paddingTop: 12,
+            paddingBottom: 12,
+            gap: 12,
+          },
         ]}
       >
-        {page === 'map' ? (
+        {page === 'map' || campus ? (
           <>
             <SearchBar site={site} openSearch={() => choose()} qr={() => setPanel('qr')} />
-            <Shortcuts items={[site.primary, ...quick].slice(0, 4)} choose={choose} legend />
+            <Shortcuts
+              items={[site.primary, ...(campus ? site.quick : quick)].slice(0, 4)}
+              choose={choose}
+              legend
+            />
           </>
         ) : detail ? (
           <>
             <View style={ui.row}>
               <View style={ui.flex}>
                 <Text style={ui.title}>{dest.name}</Text>
-                <Text style={ui.meta}>{[locationOf(dest), dest.area || groups[dest.cat][0]].join(', ')}</Text>
+                <Text style={ui.meta}>
+                  {compact
+                    ? locationOf(dest)
+                    : [locationOf(dest), dest.area || groups[dest.cat][0]].join(', ')}
+                </Text>
               </View>
               <Square
                 name="bookmark"
@@ -275,12 +404,18 @@ function MapPage({ app }) {
                 filled={hasSaved}
                 onPress={() => toggleSaved(dest)}
               />
-              <Square
-                name="map"
-                label="Xem toàn bộ tầng"
-                style={{ backgroundColor: surface }}
-                onPress={app.viewMap}
-              />
+              {level !== dest.level ? (
+                <Tap onPress={() => pick(dest.level)} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={ui.action}>{floorName(dest.level)}</Text>
+                </Tap>
+              ) : (
+                <Square
+                  name="map"
+                  label="Xem toàn bộ tầng"
+                  style={{ backgroundColor: surface }}
+                  onPress={app.viewMap}
+                />
+              )}
             </View>
             <Button icon="navigation" onPress={begin}>
               Chỉ đường
@@ -328,26 +463,21 @@ function MapPage({ app }) {
           <>
             <View style={ui.between}>
               <Text style={ui.title}>
-                {route.minutes} phút, {route.meters} m
+                ≈ {route.minutes} phút · {route.meters} m
               </Text>
               <Tap onPress={() => setPanel('steps')} style={ui.row}>
                 <Text style={ui.action}>{route.steps.length} bước</Text>
                 <Icon name="chevron-right" color={brand} size={17} />
               </Tap>
             </View>
-            {route.legs.length > 1 && (
-              <View style={ui.row}>
-                {route.legs.map((l) => (
-                  <Button
-                    key={l.floor.id}
-                    secondary={l.floor !== floor}
-                    style={[ui.flex, { minHeight: 42 }]}
-                    onPress={() => app.setLevel(l.floor.level)}
-                  >
-                    {floorName(l.floor.level)}
-                  </Button>
-                ))}
-              </View>
+            {(previewTransfer || route.campus) && (
+              <Text style={ui.meta}>
+                {previewTransfer
+                  ? route.steps.find(
+                      (s) => s.transfer && s.building === floor.building && s.level === visibleLevel,
+                    )?.text
+                  : 'Lối đi giữa các tòa là dữ liệu mô phỏng'}
+              </Text>
             )}
             <Button
               icon="navigation"
@@ -502,6 +632,7 @@ function Options({ app }) {
   const close = () => setPanel(null);
   const candidates = items.filter((p) => p.uid !== dest?.uid);
   const rank = (p) =>
+    (p.type === 'entrance' && site.ground ? -500 : 0) +
     Math.abs(p.level - level) * 20 +
     (['entrance', 'security', 'information', 'reception', 'checkin', 'elevator', 'coffee', 'gate'].indexOf(
       p.type,
@@ -530,7 +661,11 @@ function Options({ app }) {
             title={v.title}
             sub={v.kind}
             icon={v.icon}
-            onPress={() => change(v, v === site ? building.code : v.buildings[0])}
+            onPress={() =>
+              app.page === 'campus'
+                ? app.enter(v, v.buildings[0])
+                : change(v, v === site ? building.code : v.buildings[0])
+            }
           />
         ))}
       {panel === 'blocks' &&
@@ -539,9 +674,9 @@ function Options({ app }) {
             key={code}
             title={blocks[code]}
             sub={areas[code]}
-            active={code === building.code}
+            active={app.page !== 'campus' && code === building.code}
             icon="building"
-            onPress={() => change(site, code)}
+            onPress={() => (app.page === 'home' ? change(site, code) : app.openBuilding(site, code))}
           />
         ))}
       {panel === 'blocks' && (
@@ -549,7 +684,33 @@ function Options({ app }) {
           Đổi địa điểm
         </Button>
       )}
+      {panel === 'levels' && building.floors.length > 5 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingTop: 8 }}>
+          {building.floors.map((f) => (
+            <View key={f.id} style={{ width: '25%', padding: 4 }}>
+              <Tap
+                label={floorName(f.level)}
+                selected={level === f.level}
+                onPress={() => {
+                  app.setLevel(f.level);
+                  close();
+                }}
+                style={{
+                  height: 52,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 12,
+                  backgroundColor: level === f.level ? brand : surface,
+                }}
+              >
+                <Text style={[ui.head, level === f.level && { color: 'white' }]}>{f.level || 'Trệt'}</Text>
+              </Tap>
+            </View>
+          ))}
+        </View>
+      )}
       {panel === 'levels' &&
+        building.floors.length <= 5 &&
         building.floors.map((f) => (
           <Entry
             key={f.id}
@@ -559,7 +720,7 @@ function Options({ app }) {
             icon="layers"
             onPress={() => {
               app.setLevel(f.level);
-              app.viewMap();
+              close();
             }}
           />
         ))}
@@ -582,7 +743,12 @@ function Options({ app }) {
           {picks.map((p) => (
             <PlaceRow key={p.uid} point={p} onPress={() => setFrom(p)} />
           ))}
-          <Entry title="Tìm mốc khác" icon="search" onPress={chooseStart} />
+          <Entry
+            title="Tìm mốc khác"
+            icon="search"
+            sub={site.ground ? 'Tất cả các tòa trong trường' : undefined}
+            onPress={chooseStart}
+          />
           <Button icon="qr" secondary style={{ marginTop: 14 }} onPress={() => setPanel('qr')}>
             Quét mã QR
           </Button>
@@ -600,7 +766,13 @@ function Options({ app }) {
             key={i}
             title={s.text}
             icon={s.icon}
-            sub={floorName(s.level) + (i && s.m ? ', ' + s.m + ' m' : '')}
+            sub={
+              s.outdoor
+                ? 'Khuôn viên · Mô phỏng'
+                : (route.campus ? blocks[s.building] + ' · ' : '') +
+                  floorName(s.level) +
+                  (i && s.m ? ', ' + s.m + ' m' : '')
+            }
             active={app.page === 'walk' && i === app.stepIndex}
             onPress={() => {
               app.setStepIndex(i);
@@ -621,6 +793,8 @@ const tabs = [
 ];
 export default function Explorer() {
   const safe = useSafeAreaInsets();
+  const worldView = React.useRef(null);
+  const [segment, setSegment] = useState(0);
   const [query, setQuery] = useState('');
   const [site, setSite] = useState(venues[0]),
     [code, setCode] = useState('T1'),
@@ -661,13 +835,23 @@ export default function Explorer() {
     setSite(next);
     setCode(c);
     setLevel(buildingOf(c).defaultLevel);
-    setOrigin(null);
-    setJourneyDone([]);
+    if (next !== site || !site.ground) setOrigin(null);
+    if (next !== site) setJourneyDone([]);
     setDest(null);
     setPanel(null);
     setRoute(null);
     // Chọn địa điểm từ bản đồ phố thì vào thẳng bản đồ trong nhà.
     go(page === 'world' || page === 'map' ? 'map' : 'home');
+  }
+  function overview() {
+    setPanel(null);
+    setDest(null);
+    setRoute(null);
+    go('campus');
+  }
+  function openBuilding(v, c) {
+    change(v, c);
+    go('map');
   }
   function viewMap() {
     setPanel(null);
@@ -679,7 +863,7 @@ export default function Explorer() {
     if (p.uid === origin?.uid) setOrigin(null);
     if (page !== 'place') setPrevious(page);
     if (p.building !== code) {
-      setOrigin(null);
+      if (!site.ground || !site.buildings.includes(p.building)) setOrigin(null);
       setSite(venues.find((v) => v.buildings.includes(p.building)));
       setCode(p.building);
     }
@@ -701,8 +885,10 @@ export default function Explorer() {
     }
     setPanel(null);
     setOrigin(from);
+    setCode(to.building);
     setDest(to);
-    setLevel(from.level);
+    setLevel(to.level);
+    setSegment(0);
     setRoute(result);
     setStepIndex(0);
     go('route');
@@ -713,6 +899,7 @@ export default function Explorer() {
       return;
     }
     setOrigin(p);
+    setCode(p.building);
     setLevel(p.level);
     viewMap();
   }
@@ -722,11 +909,17 @@ export default function Explorer() {
       return;
     }
     if (page === 'walk') {
+      const s = route.steps[stepIndex];
+      const i = route.legs.findIndex((l) =>
+        s.outdoor ? l.floor.outdoor : l.floor.building === s.building && l.floor.level === s.level,
+      );
+      setSegment(Math.max(0, i));
       setLevel(origin.level);
       go('route');
       return;
     }
     if (page === 'route') {
+      setCode(dest.building);
       setLevel(dest.level);
       setRoute(null);
       go('place');
@@ -753,7 +946,8 @@ export default function Explorer() {
       home();
       return;
     }
-    if (page === 'map') {
+    if (page === 'map' && site.ground) return overview();
+    if (page === 'map' || page === 'campus') {
       go('world');
       return;
     }
@@ -769,6 +963,12 @@ export default function Explorer() {
     return () => listener.remove();
   });
   const app = {
+    overview,
+    openBuilding,
+    beforeSearch,
+    worldView,
+    segment,
+    setSegment,
     query,
     setQuery,
     site,
@@ -811,14 +1011,12 @@ export default function Explorer() {
       setSite(v);
       setCode(c);
       setLevel(buildingOf(c).defaultLevel);
-      if (v !== site) {
-        setOrigin(null);
-        setJourneyDone([]);
-      }
+      if (v !== site || c !== code) setOrigin(null);
+      if (v !== site) setJourneyDone([]);
       setDest(null);
       setPanel(null);
       setRoute(null);
-      go('map');
+      go(v.ground ? 'campus' : 'map');
     },
     journey,
     openJourney: (key) => {
@@ -881,9 +1079,9 @@ export default function Explorer() {
         ) : page === 'manage' || page === 'create' ? (
           <Manager key={page} app={app} />
         ) : (
-          <MapPage app={app} />
+          <MapPage key={page + code} app={app} />
         )}
-        {(tabs.some((t) => t[0] === page) || page === 'map') && (
+        {(tabs.some((t) => t[0] === page) || page === 'map' || page === 'campus') && (
           <View
             style={{
               flexDirection: 'row',
@@ -894,7 +1092,7 @@ export default function Explorer() {
             }}
           >
             {tabs.map(([key, icon, title]) => {
-              const on = key === page || (key === 'world' && page === 'map');
+              const on = key === page || (key === 'world' && (page === 'map' || page === 'campus'));
               return (
                 <Tap
                   key={key}

@@ -1,7 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, PanResponder, Platform } from 'react-native';
+import { View, Text, StyleSheet, PanResponder, Platform, Pressable } from 'react-native';
 import Svg, { G, Path, Circle, Polyline, Text as SvgText } from 'react-native-svg';
 import { ui, brand, Tap, Square } from './Kit';
+import CampusLayer from './CampusLayer';
+import { labelFor } from './campus';
 import Icon from './Icon';
 import { groups } from './catalog';
 import TileLayer from '../map/TileLayer';
@@ -58,42 +60,114 @@ function placeNear(geo, n) {
     cy = f ? (f[1] + f[3]) / 2 : n.floor.h / 2;
   return { ...n, dx, dy, kx, ky, x: dx + cx * kx, y: dy + cy * ky };
 }
+// IUH dùng đường bao M/L/Z tuyệt đối. Kiểm tra điểm chạm trong hệ tọa độ của từng tòa.
+
+function contains(points, x, y) {
+  let inside = false;
+  for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+    const ax = points[i],
+      ay = points[i + 1],
+      bx = points[j],
+      by = points[j + 1];
+    if (ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+  }
+  return inside;
+}
 function distance(touches) {
   return touches.length !== 2
     ? 0
     : Math.hypot(touches[1].pageX - touches[0].pageX, touches[1].pageY - touches[0].pageY);
 }
-export default function Plan({ floor, items, selected, origin, track, transfer, step, onSelect, neighbors, onBuilding, title, ground }) {
+function Direction({ track, scale, x, y }) {
+  let longest = 0,
+    arrow = null;
+  for (let i = 1; i < track.length; i++) {
+    const a = track[i - 1],
+      b = track[i],
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    const length = Math.hypot(dx, dy) * scale;
+    if (length <= longest) continue;
+    longest = length;
+    arrow = {
+      x: x + ((a.x + b.x) * scale) / 2,
+      y: y + ((a.y + b.y) * scale) / 2,
+      angle: (Math.atan2(dy, dx) * 180) / Math.PI,
+    };
+  }
+  if (!arrow || longest < 38) return null;
+  return (
+    <Path
+      transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}
+      d="M-5 -6 L2 0 L-5 6"
+      stroke={brand}
+      strokeWidth={4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+  );
+}
+
+export default function Plan({
+  floor,
+  items,
+  selected,
+  origin,
+  track,
+  transfer,
+  step,
+  onSelect,
+  neighbors,
+  onBuilding,
+  title,
+  ground,
+  onCampus = undefined,
+  rail = false,
+}) {
   const [box, setBox] = useState({ width: 340, height: 420 });
   const { width, height } = box;
   const [pan, setPan] = useState({ x: 0, y: 0, z: 1 });
+  const campus = !!floor.outdoor;
   const edge = floor.frame;
   const base = frame(
     edge ? [...items, { x: edge[0], y: edge[1] }, { x: edge[2], y: edge[3] }] : items,
     width,
     height,
   );
-  const fit = track?.length ? frame(track, width - 72, height - 48) : base;
-  const focus = step || (!track && selected) || fit;
-  const unit = step ? base.s * 3.2 : track ? Math.min(fit.s, base.s * 4) : selected ? base.s * 2.2 : base.s;
+  const fit = track?.length && !campus ? frame(track, Math.max(100, width - 64), height - 32) : base;
+  const follow = step && !campus && !ground && fit.s < base.s * 1.4;
+  const focus = campus ? base : follow ? step : (!track && selected) || fit;
+  const unit = campus
+    ? Math.min((width - 44) / 1960, Math.max(60, height - 62) / 1977)
+    : follow
+      ? base.s * 2.3
+      : track
+        ? Math.min(fit.s, base.s * (ground ? 1.32 : 2.4))
+        : selected
+          ? base.s * 1.45
+          : base.s;
   const scale = unit * pan.z;
   // Có toà bên cạnh thì cho thu nhỏ ra xem cả khu, bấm toà khác để sang toà đó.
   const near = useMemo(
-    () => (floor.geo && neighbors ? neighbors.filter((n) => n.floor?.geo).map((n) => placeNear(floor.geo, n)) : []),
+    () =>
+      floor.geo && neighbors ? neighbors.filter((n) => n.floor?.geo).map((n) => placeNear(floor.geo, n)) : [],
     [floor, neighbors],
   );
-  const minZ = near.length ? 0.15 : 0.65;
+  const minZ = campus ? 1 : onCampus ? 0.48 : near.length ? 0.15 : 0.65;
   // Nền khuôn viên vẽ sẵn (ranh giới, đường) thay cho nền phố OSM.
   const land = useMemo(() => (ground && floor.geo ? shift(floor.geo, ground.geo) : null), [ground, floor]);
   // Thu nhỏ hẳn ra (thấy cả khu) thì thôi hiện điểm trong toà, chỉ hiện tên các toà.
-  const far = near.length > 0 && pan.z < 0.5;
-  const x = width / 2 - (track && !step ? 27 : 0) - focus.x * scale + pan.x,
+  const far = !campus && !onCampus && near.length > 0 && pan.z < 0.5;
+  const x = width / 2 - (campus ? 0 : rail ? 16 : track ? 18 : 0) - focus.x * scale + pan.x,
     y = height / 2 - focus.y * scale + pan.y;
   const drag = useRef(null);
   const latest = useRef(pan);
   React.useEffect(() => {
     latest.current = pan;
   }, [pan]);
+  const overview = useRef(onCampus);
+  overview.current = onCampus;
   const responders = useMemo(
     () =>
       PanResponder.create({
@@ -101,6 +175,9 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
           e.nativeEvent.touches.length > 1 || Math.hypot(g.dx, g.dy) > 5,
         onPanResponderGrant: (e) => {
           drag.current = { ...latest.current, d: distance(e.nativeEvent.touches) };
+        },
+        onPanResponderRelease: () => {
+          if (latest.current.z < 0.56) overview.current?.();
         },
         onPanResponderMove: (e, g) => {
           const start = drag.current,
@@ -117,32 +194,45 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
       }),
     [width, height, minZ],
   );
-  const zoom = (factor) =>
+  const zoom = (factor) => {
+    if (onCampus && pan.z * factor < 0.56) return onCampus();
     setPan((old) => {
       const z = clamp(old.z * factor, minZ, 12);
       return { x: (old.x * z) / old.z, y: (old.y * z) / old.z, z };
     });
+  };
   const positions = [];
   const reserve = (p, important = false) => {
     const a = x + p.x * scale,
       b = y + p.y * scale;
     if (
       !important &&
-      (a < 17 ||
-        a > width - 17 ||
+      (a < (ground && p.cat === 'classroom' ? 30 : 17) ||
+        a > width - (ground && p.cat === 'classroom' ? 30 : 17) ||
+        (rail && a > width - 83 && b < height * 0.5 + 82) ||
         b < 17 ||
         b > height - 18 ||
-        positions.some((t) => Math.hypot(t.a - a, t.b - b) < 39))
+        positions.some(
+          (t) =>
+            Math.hypot(t.a - a, t.b - b) < (ground ? 33 : 39) ||
+            (ground && Math.abs(t.a - a) < 52 && Math.abs(t.b - b) < 25) ||
+            (ground &&
+              (t.p === selected || t.p === origin || t.p.uid === 'transfer') &&
+              Math.abs(t.a - a) < 54 &&
+              b > t.b &&
+              b - t.b < 57),
+        ))
     )
       return;
     positions.push({ p, a, b });
   };
-  if (origin && origin.uid !== selected?.uid) reserve(origin, true);
+  if (!campus && origin && origin.uid !== selected?.uid) reserve(origin, true);
   if (transfer && transfer.id !== origin?.id && transfer.id !== selected?.id)
     reserve({ ...transfer, cat: 'transport', uid: 'transfer' }, true);
-  if (selected) reserve(selected, true);
-  if (!track && !far)
-    [...items]
+  if (!campus && selected) reserve(selected, true);
+  if (!far && !campus && (!track || ground))
+    items
+      .filter((p) => !track || (p.cat === 'classroom' && p !== selected && p !== origin))
       .sort(
         (a, b) =>
           Number(['gate', 'clinic', 'classroom'].includes(b.cat)) -
@@ -164,54 +254,53 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
       )),
     [floor],
   );
-  const outlines = useMemo(
+  const buildingShapes = useMemo(
     () =>
-      near.map((n) => (
-        <G key={n.code} transform={'translate(' + n.dx + ' ' + n.dy + ') scale(' + n.kx + ' ' + n.ky + ')'}>
-          {n.floor.shapes
-            .filter((s) => s[1] === 2)
-            .slice(0, 12)
-            .map(([, , d], i) => (
-              <Path key={i} d={d} fill="#E4E7EC" stroke="#B9BFC9" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />
-            ))}
-        </G>
-      )),
-    [near],
+      near.map((n) => {
+        const paths = n.floor.shapes.filter((sh) => sh[1] === 2).slice(0, 12);
+        const polygons = campus ? paths.map((s) => s[2].match(/-?[0-9.]+/g).map(Number)) : [];
+        return { ...n, paths, polygons, label: campus ? labelFor(n.code) : n };
+      }),
+    [near, campus],
   );
-  // Ở xa, toà đang xem vẽ gọn một khối màu nhấn như các toà khác, không lộ từng phòng.
-  const block = useMemo(
-    () =>
-      floor.shapes
-        .filter((sh) => sh[1] === 2)
-        .map(([, , d], i) => (
-          <Path key={i} d={d} fill="#CFE6E2" stroke={brand} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-        )),
-    [floor],
-  );
-  const groundShapes = useMemo(
-    () =>
-      land && (
-        <G transform={'translate(' + land.dx + ' ' + land.dy + ') scale(' + land.kx + ' ' + land.ky + ')'}>
-          {ground.roads.map(([w, d], i) => (
-            <Path key={i} d={d} fill="none" stroke="#FFFFFF" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
-          ))}
-          <Path
-            d={ground.campus}
-            fill="#FBFBFC"
-            stroke="#AEB4BE"
-            strokeWidth={1.2}
-            strokeDasharray="6 4"
-            vectorEffect="non-scaling-stroke"
-          />
-        </G>
-      ),
-    [land, ground],
-  );
+  const groundShapes = land && <CampusLayer ground={ground} land={land} />;
+  const block = floor.shapes
+    .filter((s) => s[1] === 2)
+    .map((s, i) => (
+      <Path
+        key={i}
+        d={s[2]}
+        fill="#CFE6E2"
+        stroke={brand}
+        strokeWidth={1.5}
+        vectorEffect="non-scaling-stroke"
+      />
+    ));
+  const outlines = buildingShapes.map((n) => {
+    const chosen = campus && (n.code === origin?.building || n.code === selected?.building);
+    return (
+      <G key={n.code} transform={`translate(${n.dx} ${n.dy}) scale(${n.kx} ${n.ky})`}>
+        {n.paths.map(([, , d], i) => (
+          <G key={i}>
+            {campus && <Path d={d} transform="translate(0 16)" fill="#acbdbc" />}
+            <Path
+              d={d}
+              fill={chosen ? brand : campus ? '#d5dfe9' : '#e2e8ec'}
+              stroke={chosen ? '#00584d' : campus ? '#94a9b6' : '#c2cdd2'}
+              strokeWidth={1.1}
+              vectorEffect="non-scaling-stroke"
+              strokeLinejoin="round"
+            />
+          </G>
+        ))}
+      </G>
+    );
+  });
   return (
     <View
       style={[
         ui.flex,
-        { backgroundColor: '#EEF0F3', overflow: 'hidden' },
+        { backgroundColor: ground ? '#eef1f3' : '#EEF0F3', overflow: 'hidden' },
         Platform.OS === 'web' && webGestureStyle,
       ]}
       onLayout={(e) => setBox(e.nativeEvent.layout)}
@@ -231,7 +320,16 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
             ground.names.map(([name, gx, gy, angle]) => {
               const a = x + (land.dx + gx * land.kx) * scale,
                 b = y + (land.dy + gy * land.ky) * scale;
-              if (a < 40 || a > width - 40 || b < 20 || b > height - 20) return null;
+              if (
+                (track && !campus) ||
+                (rail && a > width - 86) ||
+                a < 22 ||
+                a > width - 22 ||
+                b < 45 ||
+                b > height - 45 ||
+                (campus && !['Nguyễn Văn Bảo', 'Đường Lê Lợi', 'Nguyễn Văn Nghi'].includes(name))
+              )
+                return null;
               return (
                 <SvgText
                   key={name}
@@ -258,52 +356,154 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
                 strokeWidth={w}
               />
             ))}
+          {track && <Direction track={track} scale={scale} x={x} y={y} />}
           {step && (
             <Circle cx={step.x * scale + x} cy={step.y * scale + y} r={15} fill={brand} opacity={0.2} />
           )}
         </Svg>
       </View>
+      {campus && onBuilding && (
+        <Pressable
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          onPress={({ nativeEvent: e }) => {
+            const px = (('offsetX' in e ? Number(e.offsetX) : e.locationX) - x) / scale,
+              py = (('offsetY' in e ? Number(e.offsetY) : e.locationY) - y) / scale;
+            const hit = buildingShapes.find((n) =>
+              n.polygons.some((poly) => contains(poly, (px - n.dx) / n.kx, (py - n.dy) / n.ky)),
+            );
+            if (hit) onBuilding(hit.code);
+          }}
+        />
+      )}
       {(() => {
         // Nhãn tên toà: toà đang xem trước, bỏ nhãn đè lên nhãn đã đặt.
+        if (campus)
+          return buildingShapes.map((n) => {
+            const a = x + n.label.x * scale,
+              b = y + n.label.y * scale;
+            if (a < 10 || a > width - 10 || b < 10 || b > height - 10) return null;
+            const short = n.code.slice(4);
+            const active = n.code === origin?.building || n.code === selected?.building;
+            const dorm = short.startsWith('KTX');
+            const label = (
+              <Text
+                style={{
+                  fontSize: dorm ? 11 : 16,
+                  lineHeight: dorm ? 14 : 18,
+                  fontWeight: '700',
+                  textAlign: 'center',
+                  color: active ? '#fff' : '#314658',
+                }}
+              >
+                {dorm ? 'KTX' + String.fromCharCode(10) + short.slice(3) : short}
+              </Text>
+            );
+            /** @type {import('react-native').ViewStyle} */
+            const style = {
+              position: 'absolute',
+              top: b - 20,
+              left: a - 20,
+              width: 40,
+              height: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+            };
+            return onBuilding ? (
+              <Tap key={n.code} label={n.name} style={style} onPress={() => onBuilding(n.code)}>
+                {label}
+              </Tap>
+            ) : (
+              <View key={n.code} pointerEvents="none" style={style}>
+                {label}
+              </View>
+            );
+          });
         const own = far && title ? [{ code: '', name: title, x: base.x, y: base.y, here: true }] : [];
+        if (ground && !campus) return null;
         const placed = [];
         return [...own, ...near].map((n) => {
-        const a = x + n.x * scale,
-          b = y + n.y * scale;
-        // Nhãn phải nằm trọn trong khung, không thì bản đồ trên web bị cuộn lệch.
-        if (a < 52 || a > width - 52 || b < 19 || b > height - 19) return null;
-        const w = n.name.length * 7.4 + 22;
-        if (placed.some((q) => Math.abs(q.a - a) < (q.w + w) / 2 + 2 && Math.abs(q.b - b) < 28)) return null;
-        placed.push({ a, b, w });
-        if (n.here)
+          const a = x + n.x * scale,
+            b = y + n.y * scale;
+          // Nhãn phải nằm trọn trong khung, không thì bản đồ trên web bị cuộn lệch.
+          if (a < 52 || a > width - 52 || b < 19 || b > height - 19) return null;
+          const w = n.name.length * 7.4 + 22;
+          if (placed.some((q) => Math.abs(q.a - a) < (q.w + w) / 2 + 2 && Math.abs(q.b - b) < 28))
+            return null;
+          placed.push({ a, b, w });
+          if (n.here)
+            return (
+              <View
+                key="here"
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  top: b - 17,
+                  left: a - 50,
+                  width: 100,
+                  height: 34,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text numberOfLines={1} style={[styles.neighbor, styles.here]}>
+                  {n.name}
+                </Text>
+              </View>
+            );
           return (
-            <View
-              key="here"
-              pointerEvents="none"
-              style={{ position: 'absolute', top: b - 17, left: a - 50, width: 100, height: 34, alignItems: 'center', justifyContent: 'center' }}
+            <Tap
+              key={'b-' + n.code}
+              label={'Sang ' + n.name}
+              onPress={() => onBuilding?.(n.code)}
+              style={{
+                position: 'absolute',
+                top: b - 17,
+                left: a - 50,
+                width: 100,
+                height: 34,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-              <Text numberOfLines={1} style={[styles.neighbor, styles.here]}>
+              <Text numberOfLines={1} style={styles.neighbor}>
                 {n.name}
               </Text>
-            </View>
+            </Tap>
           );
-        return (
-          <Tap
-            key={'b-' + n.code}
-            label={'Sang ' + n.name}
-            onPress={() => onBuilding?.(n.code)}
-            style={{ position: 'absolute', top: b - 17, left: a - 50, width: 100, height: 34, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <Text numberOfLines={1} style={styles.neighbor}>
-              {n.name}
-            </Text>
-          </Tap>
-        );
         });
       })()}
       {positions.map(({ p, a, b }) => {
         const active = p === selected,
           here = p === origin;
+        if (ground && !active && !here && p.cat === 'classroom') {
+          return (
+            <Tap
+              key={p.uid}
+              label={p.name}
+              onPress={() => onSelect(p)}
+              style={{
+                position: 'absolute',
+                left: a - 31,
+                top: b - 20,
+                width: 62,
+                height: 40,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  color: track ? '#657686' : '#32485c',
+                  fontWeight: track ? '500' : '600',
+                  fontSize: 14,
+                }}
+              >
+                {p.name}
+              </Text>
+            </Tap>
+          );
+        }
         // Điểm đang chọn và chỗ mình đứng màu thương hiệu; điểm khác tô theo loại.
         const bg = active ? brand : here ? '#005A52' : mapColor(p.cat);
         const tag = p.cat === 'gate' || p.cat === 'classroom' || p.cat === 'clinic';
@@ -348,7 +548,15 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
                 </Text>
               ) : (
                 <Icon
-                  name={here ? 'locate' : active ? 'map-pin' : groups[p.cat][1]}
+                  name={
+                    here
+                      ? 'locate'
+                      : active
+                        ? 'map-pin'
+                        : p.type === 'staircase'
+                          ? 'stairs'
+                          : groups[p.cat][1]
+                  }
                   size={active ? 22 : 16}
                   weight={active ? 'fill' : 'bold'}
                   color="#fff"
@@ -378,7 +586,7 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
                     backgroundColor: '#ffffffef',
                   }}
                 >
-                  {here ? 'Điểm đi' : p.name}
+                  {here ? (p.type === 'entrance' ? p.name : 'Điểm đi') : p.name}
                 </Text>
               </View>
             )}
@@ -402,8 +610,24 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
           }}
         />
       )}
+      {campus && (
+        <Text style={{ position: 'absolute', left: 10, bottom: 6, fontSize: 10, color: '#5f7380' }}>
+          © OpenStreetMap
+        </Text>
+      )}
+      {rail && height <= 410 && height > 198 && (
+        <View
+          style={[
+            ui.floating,
+            { position: 'absolute', left: 10, bottom: 12, borderRadius: 15, flexDirection: 'row' },
+          ]}
+        >
+          <Square name="minus" label="Thu nhỏ" onPress={() => zoom(1 / 1.55)} />
+          <Square name="plus" label="Phóng to" onPress={() => zoom(1.55)} />
+        </View>
+      )}
       <View style={{ position: 'absolute', right: 12, bottom: 12, gap: 8, zIndex: 3 }}>
-        {height > 193 && (
+        {height > (rail ? 410 : campus ? 430 : 193) && (
           <View style={[ui.floating, { borderRadius: 16 }]}>
             <Square name="plus" label="Phóng to" onPress={() => zoom(1.55)} />
             <Square name="minus" label="Thu nhỏ" onPress={() => zoom(1 / 1.55)} />

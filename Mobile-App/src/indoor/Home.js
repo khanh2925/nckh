@@ -64,6 +64,7 @@ export function SearchBar({ site, openSearch, qr }) {
   );
 }
 export function Shortcuts({ items, choose, legend = false }) {
+  const compact = useWindowDimensions().width < 365;
   return (
     <View style={{ flexDirection: 'row', marginHorizontal: -6 }}>
       {items.map((key) => (
@@ -72,8 +73,21 @@ export function Shortcuts({ items, choose, legend = false }) {
           style={{ flex: 1, alignItems: 'center', gap: 5, minHeight: 58 }}
           onPress={() => choose(key)}
         >
-          <Icon name={groups[key][1]} size={32} weight="duotone" color={legend ? mapColor(key) : signColor(groups[key][1])} />
-          <Text style={{ fontSize: 14, lineHeight: 19, fontWeight: '600', color: ink, textAlign: 'center' }}>
+          <Icon
+            name={groups[key][1]}
+            size={32}
+            weight="duotone"
+            color={legend ? mapColor(key) : signColor(groups[key][1])}
+          />
+          <Text
+            style={{
+              fontSize: compact ? 13 : 14,
+              lineHeight: 19,
+              fontWeight: '600',
+              color: ink,
+              textAlign: 'center',
+            }}
+          >
             {groups[key][2] || groups[key][0]}
           </Text>
         </Tap>

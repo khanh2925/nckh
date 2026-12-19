@@ -11,7 +11,7 @@ export const venueColors = {
   school: brand,
   hospital: brand,
 };
-export const signColor = () => brand;
+export const signColor = (_icon) => brand;
 
 // Riêng bản đồ trong nhà: vài loại hay tìm có màu riêng để quét mắt nhanh,
 // giống biển chỉ dẫn. Loại khác xám đậm; điểm đang chọn luôn là màu thương hiệu.
