@@ -1,16 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, PanResponder, Platform, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  ScrollView,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import Icon from '../Icon';
+import Icon from './Icon';
+import { SvgXml } from 'react-native-svg';
+import { thumbnails } from './scenes';
+import { venueColors, surface, selected } from './palette';
 import TileLayer from '../map/TileLayer';
-import { ui, Tap, Square, blue, ink, muted } from './Kit';
+import { ui, Tap, Square, brand, ink, muted } from './Kit';
 import { venues, blocks } from './catalog';
 
 // Màn mở đầu: bản đồ phố có ghim các địa điểm đã dựng bản đồ trong nhà.
 // Cấp quyền vị trí thì bản đồ tự bay tới toà nhà gần nhất.
 const R = 6378137;
-const merc = ([lat, lng]) => [(R * lng * Math.PI) / 180, R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))];
+const webGestureStyle = { touchAction: 'none', flexShrink: 1 };
+/** @param {number[]} coordinates */
+const merc = ([lat, lng]) => [
+  (R * lng * Math.PI) / 180,
+  R * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)),
+];
 const GEO = [0, 0, 1, 1, 0, 0]; // "pixel bản vẽ" = mét Mercator, trục y lật
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pinch = (t) => (t.length === 2 ? Math.hypot(t[1].pageX - t[0].pageX, t[1].pageY - t[0].pageY) : 0);
@@ -18,12 +34,15 @@ const pinch = (t) => (t.length === 2 ? Math.hypot(t[1].pageX - t[0].pageX, t[1].
 // Mỗi toà nhà của mỗi địa điểm là một điểm có toạ độ.
 export const SPOTS = venues.flatMap((v) => v.buildings.map((code) => ({ v, code, at: v.spots[code] })));
 
+/** @param {number[]} from @param {number[]} to */
 function meters([a, b], [c, d]) {
   const k = Math.PI / 180;
-  const h = Math.sin(((c - a) * k) / 2) ** 2 + Math.cos(a * k) * Math.cos(c * k) * Math.sin(((d - b) * k) / 2) ** 2;
+  const h =
+    Math.sin(((c - a) * k) / 2) ** 2 + Math.cos(a * k) * Math.cos(c * k) * Math.sin(((d - b) * k) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
-const km = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km');
+const km = (m) =>
+  m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0).replace('.', ',') + ' km';
 
 // Tâm của cả địa điểm, dùng đặt ghim khi nhìn xa.
 const centerOf = (v) => {
@@ -33,8 +52,15 @@ const centerOf = (v) => {
 
 export default function World({ app }) {
   const { top } = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const compact = height - top < 705;
   const [box, setBox] = useState({ width: 390, height: 600 });
   const { width: W, height: H } = box;
+  const pinOnly = H - top < 340;
+  // Text labels need to clear the floating location control.
+  const insetTop = top + (pinOnly ? 96 : 156);
+  const mapHeight = Math.max(40, H - insetTop - 52);
+  const mapCenterY = insetTop + mapHeight / 2;
   const [me, setMe] = useState(app.me || null);
   const [status, setStatus] = useState(app.me ? 'ok' : 'asking');
   // Khung nhìn: tâm (mét Mercator) và tỉ lệ px trên mét.
@@ -45,9 +71,13 @@ export default function World({ app }) {
       ys = all.map((p) => p[1]);
     const dx = Math.max(...xs) - Math.min(...xs) || 1,
       dy = Math.max(...ys) - Math.min(...ys) || 1;
-    const S = Math.min((W - 190) / dx, (H - top - 200) / dy);
-    const yc = (top + 150 + H - 44) / 2;
-    return { cx: (Math.max(...xs) + Math.min(...xs)) / 2 + 57 / S, cy: (Math.max(...ys) + Math.min(...ys)) / 2 + (yc - H / 2) / S, S };
+    const S = Math.min((W - (pinOnly ? 100 : 184)) / dx, mapHeight / dy);
+
+    return {
+      cx: (Math.max(...xs) + Math.min(...xs)) / 2 + (pinOnly ? 18 : 57) / S,
+      cy: (Math.max(...ys) + Math.min(...ys)) / 2 + (mapCenterY - H / 2) / S,
+      S,
+    };
   };
   const [view, setView] = useState(null);
   const v = view || fitAll();
@@ -92,9 +122,13 @@ export default function World({ app }) {
       // Khung vừa cả chỗ mình đứng lẫn toà nhà gần nhất, không phóng sát hơn khoảng 500 m.
       const a = merc(at),
         b = merc(best.at);
-      const S = Math.min((W - 120) / Math.abs(a[0] - b[0] || 1), (H - top - 200) / Math.abs(a[1] - b[1] || 1), Math.min(W, H) / 500);
-      const yc = (top + 150 + H - 44) / 2;
-      setView({ cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 + (yc - H / 2) / S, S });
+      const S = Math.min(
+        (W - 120) / Math.abs(a[0] - b[0] || 1),
+        mapHeight / Math.abs(a[1] - b[1] || 1),
+        Math.min(W, H) / 500,
+      );
+
+      setView({ cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 + (mapCenterY - H / 2) / S, S });
     } catch {
       setStatus('denied');
     }
@@ -108,7 +142,8 @@ export default function World({ app }) {
   const responders = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponderCapture: (e, g) => e.nativeEvent.touches.length > 1 || Math.hypot(g.dx, g.dy) > 5,
+        onMoveShouldSetPanResponderCapture: (e, g) =>
+          e.nativeEvent.touches.length > 1 || Math.hypot(g.dx, g.dy) > 5,
         onPanResponderGrant: (e) => {
           drag.current = { ...latest.current, d: pinch(e.nativeEvent.touches) };
         },
@@ -127,7 +162,13 @@ export default function World({ app }) {
   // Xa thì một ghim cho mỗi địa điểm; gần (thấy từng toà) thì mỗi toà một ghim.
   const close = v.S > 0.25;
   const pins = close
-    ? SPOTS.map((s) => ({ key: s.v.key + s.code, v: s.v, code: s.code, p: merc(s.at), label: s.v.buildings.length > 1 ? blocks[s.code] : s.v.title }))
+    ? SPOTS.map((s) => ({
+        key: s.v.key + s.code,
+        v: s.v,
+        code: s.code,
+        p: merc(s.at),
+        label: s.v.buildings.length > 1 ? blocks[s.code] : s.v.title,
+      }))
     : venues.map((x) => ({ key: x.key, v: x, code: x.buildings[0], p: merc(centerOf(x)), label: x.title }));
   const enter = (x, code) => app.enter(x, code);
   const mine = me && merc(me);
@@ -135,11 +176,22 @@ export default function World({ app }) {
   return (
     <View style={ui.flex}>
       <View
-        style={[ui.flex, { backgroundColor: '#EEF0F3', overflow: 'hidden' }, Platform.OS === 'web' && { touchAction: 'none' }]}
+        style={[
+          ui.flex,
+          { backgroundColor: '#EEF0F3', overflow: 'hidden' },
+          Platform.OS === 'web' && webGestureStyle,
+        ]}
         onLayout={(e) => setBox(e.nativeEvent.layout)}
         {...responders.panHandlers}
       >
-        <TileLayer geo={GEO} view={{ S: v.S, tx: W / 2 - v.cx * v.S, ty: H / 2 + v.cy * v.S }} base={Infinity} W={W} H={H} wash={0.55} />
+        <TileLayer
+          geo={GEO}
+          view={{ S: v.S, tx: W / 2 - v.cx * v.S, ty: H / 2 + v.cy * v.S }}
+          base={Infinity}
+          W={W}
+          H={H}
+          wash={0.38}
+        />
         {mine && (
           <View pointerEvents="none" style={[styles.me, { left: sx(mine) - 11, top: sy(mine) - 11 }]}>
             <View style={styles.meDot} />
@@ -151,15 +203,22 @@ export default function World({ app }) {
           if (a < -80 || a > W + 80 || b < -40 || b > H + 40) return null;
           const hot = near && near.v === x.v && (!close || near.code === x.code);
           return (
-            <Tap key={x.key} label={x.label} onPress={() => enter(x.v, x.code)} style={[styles.pin, { left: a - 21, top: b - 21 }]}>
-              <View style={[styles.pinDot, hot && { backgroundColor: '#0A6B60', transform: [{ scale: 1.12 }] }]}>
-                <Icon name={x.v.icon} size={20} color="#fff" />
+            <Tap
+              key={x.key}
+              label={x.label}
+              onPress={() => enter(x.v, x.code)}
+              style={[styles.pin, { left: a - 20, top: b - 20 }, hot && styles.nearestPin]}
+            >
+              <View style={[styles.pinDot, { backgroundColor: venueColors[x.v.key] }]}>
+                <Icon name={x.v.icon} size={20} filled color="#fff" />
               </View>
-              <View style={styles.pinLabel}>
-                <Text style={styles.pinText} numberOfLines={1}>
-                  {x.label}
-                </Text>
-              </View>
+              {(!pinOnly || close) && (
+                <View style={styles.pinLabel}>
+                  <Text style={styles.pinText} numberOfLines={1}>
+                    {x.label}
+                  </Text>
+                </View>
+              )}
             </Tap>
           );
         })}
@@ -168,61 +227,90 @@ export default function World({ app }) {
 
       {/* Ô tìm và nút nổi phía trên */}
       <View style={[styles.topbar, { top: top + 10 }]} pointerEvents="box-none">
-        <Tap label="Tìm địa điểm" onPress={() => app.setPanel('sites')} style={[styles.float, ui.flex, ui.row, { paddingHorizontal: 16, gap: 10 }]}>
-          <Icon name="search" size={21} color="#325a54" />
-          <Text style={[ui.text, { color: muted }]} numberOfLines={1}>
-            Tìm sân bay, trường, bệnh viện
+        <Tap
+          label="Tìm địa điểm"
+          onPress={() => app.setPanel('sites')}
+          style={[styles.float, ui.flex, ui.row, { paddingHorizontal: 16, gap: 10 }]}
+        >
+          <Icon name="search" size={21} color={muted} />
+          <Text style={[ui.text, ui.flex, { color: muted }]} numberOfLines={1}>
+            Tìm địa điểm
           </Text>
         </Tap>
-        <Square name="qr" label="Quét mã QR" onPress={() => app.setPanel('qr')} style={[styles.float, { width: 52 }]} color={ink} />
+        <Square
+          name="qr"
+          label="Quét mã QR"
+          onPress={() => app.setPanel('qr')}
+          style={[styles.float, { width: 52 }]}
+          color={ink}
+        />
       </View>
       <View style={[styles.side, { top: top + 74 }]} pointerEvents="box-none">
-        <Square name="locate" label="Vị trí của tôi" onPress={() => (me ? flyTo(near ? near.at : me, 700) : locate(true))} style={styles.float} color={me ? blue : ink} />
+        <Square
+          name="locate"
+          label="Vị trí của tôi"
+          onPress={() => (me ? flyTo(near ? near.at : me, 700) : locate(true))}
+          style={styles.float}
+          color={me ? brand : ink}
+        />
       </View>
 
       {/* Danh sách địa điểm, gần nhất lên đầu */}
-      <View style={styles.sheet}>
-        <View style={styles.grip} />
-        <View style={[ui.between, { marginBottom: 6 }]}>
-          <Text style={ui.head}>{me ? 'Gần bạn' : 'Địa điểm'}</Text>
-          {status === 'finding' && <Text style={ui.meta}>Đang tìm vị trí</Text>}
-        </View>
-        {status === 'denied' && (
-          <Tap label="Bật vị trí" onPress={() => locate(true)} style={[ui.row, styles.ask]}>
-            <Icon name="locate" size={20} color={blue} />
-            <Text style={[ui.text, ui.flex, { color: '#11453e' }]} numberOfLines={1}>
-              Bật vị trí để tìm nơi gần bạn
-            </Text>
-            <Text style={ui.action}>Bật</Text>
-          </Tap>
-        )}
-        {list.map((row, i) => {
-          const first = me && i === 0;
-          return (
-            <Tap key={row.v.key} label={row.v.title} onPress={() => enter(row.v, row.code)} style={[ui.row, styles.row, first && styles.rowHot]}>
-              <View style={[styles.icon, first && { backgroundColor: blue }]}>
-                <Icon name={row.v.icon} size={22} color={first ? '#fff' : blue} />
-              </View>
-              <View style={ui.flex}>
-                <Text style={ui.label} numberOfLines={1}>
-                  {row.v.title}
-                </Text>
-                <Text style={ui.meta} numberOfLines={1}>
-                  {row.v.kind}, {first || row.v.buildings.length === 1 ? blocks[row.code] : row.v.buildings.length + ' nhà ga'}
-                </Text>
-              </View>
-              {row.d != null && <Text style={[ui.label, { color: first ? '#0A6B60' : muted, fontVariant: ['tabular-nums'] }]}>{km(row.d)}</Text>}
-              <Icon name="chevron-right" size={19} color={muted} />
+      <View style={[styles.sheet, compact && { paddingTop: 11, paddingBottom: 4 }, { maxHeight: '55%' }]}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: compact ? 2 : 5 }}>
+          <View style={[ui.between, { marginBottom: 2 }]}>
+            <Text style={ui.head}>{me ? 'Gần bạn' : 'Địa điểm'}</Text>
+            {status === 'finding' && <Text style={ui.meta}>Đang tìm vị trí</Text>}
+          </View>
+          {status === 'denied' && (
+            <Tap label="Bật vị trí" onPress={() => locate(true)} style={[ui.row, styles.ask]}>
+              <Icon name="locate" size={20} color={brand} />
+              <Text style={[ui.text, ui.flex, { color: ink }]} numberOfLines={1}>
+                Tìm địa điểm gần bạn
+              </Text>
+              <Text style={ui.action}>Bật</Text>
             </Tap>
-          );
-        })}
+          )}
+          {list.map((row, i) => {
+            const first = me && i === 0;
+            return (
+              <Tap
+                key={row.v.key}
+                label={row.v.title}
+                onPress={() => enter(row.v, row.code)}
+                style={[ui.row, styles.row, compact && { minHeight: 54 }, first && styles.rowHot]}
+              >
+                <View style={[styles.thumbnail, compact && { width: 52, height: 44 }]}>
+                  <SvgXml xml={thumbnails[row.v.key]} width="100%" height="100%" />
+                </View>
+                <View style={ui.flex}>
+                  <Text style={[ui.label, { fontSize: 17, fontWeight: '700' }]} numberOfLines={1}>
+                    {row.v.title}
+                  </Text>
+                  <Text style={ui.meta} numberOfLines={1}>
+                    {row.v.kind},{' '}
+                    {first || row.v.buildings.length === 1
+                      ? blocks[row.code]
+                      : row.v.buildings.length + ' nhà ga'}
+                  </Text>
+                </View>
+                {row.d != null && (
+                  <Text style={[ui.label, { color: first ? brand : muted, fontVariant: ['tabular-nums'] }]}>
+                    {km(row.d)}
+                  </Text>
+                )}
+                <Icon name="chevron-right" size={19} color="#8793A0" />
+              </Tap>
+            );
+          })}
+        </ScrollView>
       </View>
     </View>
   );
 }
 
 const shadow = {
-  shadowColor: '#183632',
+  shadowColor: ink,
   shadowOffset: { width: 0, height: 4 },
   shadowOpacity: 0.12,
   shadowRadius: 12,
@@ -231,38 +319,81 @@ const shadow = {
 const styles = StyleSheet.create({
   topbar: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', gap: 10 },
   side: { position: 'absolute', right: 14, gap: 10 },
-  float: { backgroundColor: '#fff', height: 52, minWidth: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', ...shadow },
-  pin: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pinDot: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: blue,
-    borderWidth: 3,
-    borderColor: '#fff',
+  float: {
+    backgroundColor: '#fff',
+    height: 52,
+    minWidth: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadow,
   },
-  pinLabel: { backgroundColor: 'rgba(255,255,255,.94)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, maxWidth: 170 },
+  pin: {
+    position: 'absolute',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    height: 40,
+    paddingHorizontal: 3,
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    ...shadow,
+  },
+  nearestPin: { borderColor: brand, borderWidth: 2, height: 44, borderRadius: 22 },
+  pinDot: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pinLabel: { paddingRight: 9, maxWidth: 150 },
   pinText: { fontSize: 14, fontWeight: '700', color: ink },
-  me: { position: 'absolute', width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(10,132,118,.22)', alignItems: 'center', justifyContent: 'center' },
-  meDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#0A6B60', borderWidth: 2, borderColor: '#fff' },
-  credit: { position: 'absolute', right: 8, bottom: 6, fontSize: 10, color: '#586a7f', backgroundColor: 'rgba(255,255,255,.7)', paddingHorizontal: 4 },
+  me: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(10,132,118,.22)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  meDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: brand,
+    borderWidth: 2,
+    borderColor: '#fff',
+  },
+  credit: {
+    position: 'absolute',
+    right: 8,
+    bottom: 26,
+    fontSize: 10,
+    color: '#586a7f',
+    backgroundColor: 'rgba(255,255,255,.7)',
+    paddingHorizontal: 4,
+  },
   sheet: {
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     marginTop: -22,
     paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 10,
-    gap: 8,
+    paddingTop: 18,
+    paddingBottom: 8,
     ...shadow,
   },
-  grip: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, backgroundColor: '#d7e7e5', marginBottom: 6 },
-  ask: { gap: 10, minHeight: 50, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#EEF8F6' },
-  row: { gap: 12, minHeight: 62, paddingHorizontal: 10, borderRadius: 16 },
-  rowHot: { backgroundColor: '#E2F6F2' },
-  icon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#DCF5F0' },
+  ask: {
+    gap: 10,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: surface,
+    marginVertical: 5,
+  },
+  row: { gap: 14, minHeight: 66, paddingHorizontal: 2, borderRadius: 12 },
+  rowHot: { backgroundColor: selected, paddingHorizontal: 8 },
+  thumbnail: { width: 62, height: 52, borderRadius: 10, overflow: 'hidden', backgroundColor: surface },
 });

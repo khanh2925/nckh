@@ -12,10 +12,11 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from '../Icon';
+import Icon from './Icon';
+import { surface, selected as activeSurface, venueColors } from './palette';
 import { floorName } from './venue';
 import { planRoute, floorOf } from './route';
-import { ui, blue, muted, border, Tap, Square, Button, Heading, Sheet, PlaceRow, Entry, Field } from './Kit';
+import { ui, brand, muted, border, Tap, Square, Button, Heading, Sheet, PlaceRow, Entry, Field } from './Kit';
 import { venues, groups, points, blocks, areas, locationOf, buildingOf, search } from './catalog';
 import Home, { SearchBar, Shortcuts } from './Home';
 import Plan from './Plan';
@@ -124,11 +125,11 @@ function MapPage({ app }) {
   return (
     <View style={ui.flex}>
       {moving ? (
-        <View style={[ui.row, { padding: 18, backgroundColor: blue, gap: 14 }]}>
+        <View style={[ui.row, { padding: 18, backgroundColor: brand, gap: 14 }]}>
           <Icon name={current.icon} color="white" size={33} />
           <View style={ui.flex}>
             <Text style={[ui.head, { color: 'white' }]}>{current.text}</Text>
-            <Text style={[ui.meta, { color: '#E2F6F2' }]}>
+            <Text style={[ui.meta, { color: '#EDFFFB' }]}>
               {floorName(visibleLevel)}, bước {stepIndex + 1} trên {route.steps.length}
             </Text>
           </View>
@@ -138,13 +139,13 @@ function MapPage({ app }) {
           <Square name="arrow-left" label="Quay lại" onPress={back} />
           <View style={[ui.flex, { gap: 6 }]}>
             <Tap label="Đổi điểm đi" style={ui.row} onPress={() => setPanel('origin')}>
-              <Icon name="locate" size={18} color={blue} />
+              <Icon name="locate" size={18} color={brand} />
               <Text numberOfLines={1} style={[ui.flex, ui.text]}>
                 {origin.name}
               </Text>
             </Tap>
             <View style={ui.row}>
-              <Icon name="map-pin" color={blue} size={18} />
+              <Icon name="map-pin" color={brand} size={18} />
               <Text style={[ui.label, ui.flex]} numberOfLines={1}>
                 {dest.name}
               </Text>
@@ -166,13 +167,19 @@ function MapPage({ app }) {
           <Tap
             style={[
               ui.row,
-              { gap: 6, minHeight: 44, borderRadius: 14, paddingHorizontal: 10, backgroundColor: '#f2fcfb' },
+              {
+                gap: 6,
+                minHeight: 44,
+                borderRadius: 14,
+                paddingHorizontal: 10,
+                backgroundColor: activeSurface,
+              },
             ]}
             onPress={() => setPanel('levels')}
           >
-            <Icon name="layers" size={17} color={blue} />
+            <Icon name="layers" size={17} color={brand} />
             <Text style={ui.action}>{floorName(visibleLevel)}</Text>
-            <Icon name="down" color={blue} size={15} />
+            <Icon name="down" color={brand} size={15} />
           </Tap>
         </View>
       )}
@@ -203,21 +210,19 @@ function MapPage({ app }) {
             <View style={ui.row}>
               <View style={ui.flex}>
                 <Text style={ui.title}>{dest.name}</Text>
-                <Text style={ui.meta}>
-                  {[locationOf(dest), dest.area || groups[dest.cat][0]].join(', ')}
-                </Text>
+                <Text style={ui.meta}>{[locationOf(dest), dest.area || groups[dest.cat][0]].join(', ')}</Text>
               </View>
               <Square
                 name="bookmark"
                 label={hasSaved ? 'Bỏ lưu' : 'Lưu địa điểm'}
-                color={blue}
+                color={brand}
                 filled={hasSaved}
                 onPress={() => toggleSaved(dest)}
               />
               <Square
                 name="map"
                 label="Xem toàn bộ tầng"
-                style={{ backgroundColor: '#f0f8f7' }}
+                style={{ backgroundColor: surface }}
                 onPress={app.viewMap}
               />
             </View>
@@ -250,7 +255,7 @@ function MapPage({ app }) {
               </Text>
               <Tap onPress={() => setPanel('steps')} style={ui.row}>
                 <Text style={ui.action}>{route.steps.length} bước</Text>
-                <Icon name="chevron-right" color={blue} size={17} />
+                <Icon name="chevron-right" color={brand} size={17} />
               </Tap>
             </View>
             {route.legs.length > 1 && (
@@ -322,11 +327,11 @@ function Manager({ app }) {
                   key={v.key}
                   selected={v === kind}
                   onPress={() => setKind(v)}
-                  style={[ui.row, ui.field, { backgroundColor: kind === v ? '#eefbf9' : '#f5faf9' }]}
+                  style={[ui.row, ui.field, { backgroundColor: kind === v ? activeSurface : surface }]}
                 >
-                  <Icon name={v.icon} color={kind === v ? blue : muted} />
+                  <Icon name={v.icon} color={kind === v ? brand : muted} />
                   <Text style={[ui.text, ui.flex]}>{v.kind}</Text>
-                  {kind === v && <Icon name="check" color={blue} />}
+                  {kind === v && <Icon name="check" color={brand} />}
                 </Tap>
               ))}
             </View>
@@ -364,13 +369,23 @@ function Manager({ app }) {
                 onPress={() => app.change(v, v.buildings[0])}
                 style={[ui.row, ui.line, { paddingBottom: 14, gap: 14 }]}
               >
-                <View style={{ width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#DCF5F0" }}>
-                  <Icon name={v.icon} color={blue} size={24} />
+                <View
+                  style={{
+                    width: 46,
+                    height: 46,
+                    borderRadius: 15,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: surface,
+                  }}
+                >
+                  <Icon name={v.icon} weight="duotone" color={venueColors[v.key]} size={26} />
                 </View>
                 <View style={ui.flex}>
                   <Text style={ui.label}>{v.title}</Text>
                   <Text style={ui.meta}>
-                    {v.kind}, {v.buildings.length > 1 ? v.buildings.length + ' nhà ga' : blocks[v.buildings[0]]}
+                    {v.kind},{' '}
+                    {v.buildings.length > 1 ? v.buildings.length + ' nhà ga' : blocks[v.buildings[0]]}
                   </Text>
                 </View>
                 <Icon name="chevron-right" color={muted} size={20} />
@@ -379,7 +394,7 @@ function Manager({ app }) {
             {app.drafts.length > 0 && <Text style={[ui.head, { marginTop: 8 }]}>Bản nháp</Text>}
             {app.drafts.map((d, i) => (
               <View key={i} style={[ui.row, ui.line, { paddingBottom: 14 }]}>
-                <Icon name={d.kind.icon} color={blue} />
+                <Icon name={d.kind.icon} color={brand} />
                 <View style={ui.flex}>
                   <Text style={ui.label}>{d.name}</Text>
                   <Text style={ui.meta}>
@@ -431,13 +446,12 @@ function Options({ app }) {
   return (
     <Sheet title={titles[panel]} onClose={close}>
       {panel === 'sites' &&
-        venues.map((v, i) => (
+        venues.map((v) => (
           <Entry
             key={v.key}
             active={v === site}
             title={v.title}
             sub={v.kind}
-            tone={i}
             icon={v.icon}
             onPress={() => change(v, v === site ? building.code : v.buildings[0])}
           />
@@ -474,8 +488,8 @@ function Options({ app }) {
         ))}
       {panel === 'qr' && picks.length > 0 && (
         <View style={{ gap: 14, paddingTop: 8 }}>
-          <View style={{ alignSelf: 'center', backgroundColor: '#f1fbfa', borderRadius: 22, padding: 20 }}>
-            <Icon name="qr" size={70} color={blue} stroke={1.5} />
+          <View style={{ alignSelf: 'center', backgroundColor: surface, borderRadius: 22, padding: 20 }}>
+            <Icon name="qr" size={70} color={brand} />
           </View>
           <Text style={[ui.meta, { textAlign: 'center' }]}>
             Mô phỏng tại {picks[0].name}, {locationOf(picks[0])}
@@ -526,7 +540,7 @@ const tabs = [
   ['world', 'map', 'Bản đồ'],
   ['home', 'compass', 'Khám phá'],
   ['saved', 'bookmark', 'Đã lưu'],
-  ['manage', 'building', 'Quản lý'],
+  ['manage', 'manage', 'Quản lý'],
 ];
 export default function Explorer() {
   const safe = useSafeAreaInsets();
@@ -744,7 +758,7 @@ export default function Explorer() {
     swap: () => plan(dest, origin),
   };
   return (
-    <View style={[ui.flex, { backgroundColor: '#e5f3f1' }]}>
+    <View style={[ui.flex, { backgroundColor: '#E9EDF1' }]}>
       <StatusBar barStyle="dark-content" />
       <View
         style={[
@@ -771,7 +785,7 @@ export default function Explorer() {
                 saved.map((p) => <PlaceRow key={p.uid} point={p} onPress={() => visit(p)} />)
               ) : (
                 <View style={{ alignItems: 'center', gap: 14, marginTop: 68 }}>
-                  <Icon name="bookmark" size={40} color={blue} />
+                  <Icon name="bookmark" size={40} color={brand} />
                   <Text style={ui.head}>Chưa có điểm đã lưu</Text>
                   <Text style={[ui.meta, { textAlign: 'center' }]}>
                     Chạm biểu tượng lưu khi xem một địa điểm.
@@ -805,28 +819,25 @@ export default function Explorer() {
             {tabs.map(([key, icon, title]) => {
               const on = key === page || (key === 'world' && page === 'map');
               return (
-              <Tap
-                key={key}
-                selected={on}
-                style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 51 }}
-                onPress={() => (key === 'home' ? home() : key === 'world' ? (setPanel(null), go('world')) : go(key))}
-              >
-                <Icon
-                  name={icon}
-                  color={on ? blue : muted}
-                  size={23}
-                  stroke={on ? 2.25 : 1.8}
-                />
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: on ? '700' : '500',
-                    color: on ? blue : muted,
-                  }}
+                <Tap
+                  key={key}
+                  selected={on}
+                  style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 51 }}
+                  onPress={() =>
+                    key === 'home' ? home() : key === 'world' ? (setPanel(null), go('world')) : go(key)
+                  }
                 >
-                  {title}
-                </Text>
-              </Tap>
+                  <Icon name={icon} color={on ? brand : muted} size={25} filled={on} />
+                  <Text
+                    style={{
+                      fontSize: 13,
+                      fontWeight: on ? '700' : '500',
+                      color: on ? brand : muted,
+                    }}
+                  >
+                    {title}
+                  </Text>
+                </Tap>
               );
             })}
           </View>

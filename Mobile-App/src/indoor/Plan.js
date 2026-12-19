@@ -1,8 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, PanResponder, Platform } from 'react-native';
 import Svg, { G, Path, Circle, Polyline } from 'react-native-svg';
-import { ui, blue, Tap, Square } from './Kit';
-import Icon from '../Icon';
+import { ui, brand, Tap, Square } from './Kit';
+import Icon from './Icon';
+import { signColor } from './palette';
 import { groups } from './catalog';
 import TileLayer from '../map/TileLayer';
 
@@ -148,7 +149,7 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
               <Polyline
                 key={w}
                 points={track.map((p) => p.x * scale + x + ',' + (p.y * scale + y)).join(' ')}
-                stroke={w === 10 ? '#fff' : blue}
+                stroke={w === 10 ? '#fff' : brand}
                 strokeLinejoin="round"
                 strokeLinecap="round"
                 fill="none"
@@ -156,7 +157,7 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
               />
             ))}
           {step && (
-            <Circle cx={step.x * scale + x} cy={step.y * scale + y} r={15} fill={blue} opacity={0.2} />
+            <Circle cx={step.x * scale + x} cy={step.y * scale + y} r={15} fill={brand} opacity={0.2} />
           )}
         </Svg>
       </View>
@@ -164,12 +165,12 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
         const active = p === selected,
           here = p === origin;
         const bg = active
-          ? blue
+          ? brand
           : here
-            ? '#057966'
-            : p.cat === 'food' || p.cat === 'restroom'
-              ? '#0A6B60'
-              : '#3E4A57';
+            ? '#235EBB'
+            : ['gate', 'classroom', 'clinic', 'service'].includes(p.cat)
+              ? '#46576A'
+              : signColor(groups[p.cat][1]);
         const tag = p.cat === 'gate' || p.cat === 'classroom' || p.cat === 'clinic';
         return (
           <Tap
@@ -213,7 +214,8 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
               ) : (
                 <Icon
                   name={here ? 'locate' : active ? 'map-pin' : groups[p.cat][1]}
-                  size={active ? 20 : 15}
+                  size={active ? 22 : 16}
+                  weight={active ? 'fill' : 'bold'}
                   color="#fff"
                 />
               )}
@@ -258,7 +260,7 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
             width: 18,
             height: 18,
             borderRadius: 10,
-            backgroundColor: blue,
+            backgroundColor: brand,
             borderColor: 'white',
             borderWidth: 3,
             zIndex: 2,
@@ -274,7 +276,7 @@ export default function Plan({ floor, items, selected, origin, track, transfer, 
         )}
         <Square
           name="locate"
-          color={blue}
+          color={brand}
           label="Căn giữa bản đồ"
           style={ui.floating}
           onPress={() => {

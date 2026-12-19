@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, useWindowDimensions } from 'react-native';
-import Icon from '../Icon';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import Icon from './Icon';
 import StepArt from '../StepArt';
-import { ui, Tap, Button, Heading, blue, ink, muted } from './Kit';
+import { ui, Tap, Button, Heading, brand, ink, muted } from './Kit';
 import { blocks } from './catalog';
 import { journeysOf, placeOf, stepId } from './journeys';
 import { floorName } from './venue';
@@ -11,7 +11,8 @@ const GAP = 12;
 
 // Màn quy trình: mỗi bước là một thẻ lớn có hình minh hoạ, vuốt ngang sang bước khác.
 export default function Journey({ app }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const compact = height < 690;
   const { items, site, journey: key, journeyDone: done, setJourneyDone, visit, home } = app;
   const list = journeysOf(site.key);
   const journey = list.find((j) => j.key === key) || list[0];
@@ -27,9 +28,9 @@ export default function Journey({ app }) {
     ref.current?.scrollTo({ x: i * (cardW + GAP), animated });
   };
   useEffect(() => {
-    const t = setTimeout(() => goTo(Math.max(0, cur), false), 0);
+    const t = setTimeout(() => goTo(at, false), 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [cardW]);
 
   const st = steps[at];
   const place = placeOf(st, items);
@@ -42,7 +43,14 @@ export default function Journey({ app }) {
 
   return (
     <View style={ui.flex}>
-      <Heading back={home} right={<Text style={[ui.label, { color: muted, marginRight: 10 }]}>{cur < 0 ? 'Đã xong' : `Bước ${at + 1} trên ${steps.length}`}</Text>}>
+      <Heading
+        back={home}
+        right={
+          <Text style={[ui.label, { color: muted, marginRight: 10 }]}>
+            {cur < 0 ? 'Đã xong' : `Bước ${at + 1} trên ${steps.length}`}
+          </Text>
+        }
+      >
         {journey.title}
       </Heading>
 
@@ -66,35 +74,37 @@ export default function Journey({ app }) {
           const ok = done.includes(id(s));
           return (
             <View key={s.key} style={[styles.card, { width: cardW }]}>
-              <View style={{ flex: 1, backgroundColor: '#E6F6F3' }}>
-                <StepArt step={s.key} />
-                <View style={[ui.between, { position: 'absolute', top: 14, left: 14, right: 14 }]}>
-                  <View style={[styles.pill, { backgroundColor: '#fff' }]}>
-                    <Icon name="clock" size={15} color={ink} />
-                    <Text style={styles.pillText}>{s.mins} phút</Text>
+              <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+                <View style={{ flex: 1, minHeight: compact ? 116 : 186, backgroundColor: '#E9F3FA' }}>
+                  <View style={StyleSheet.absoluteFill}>
+                    <StepArt step={s.key} />
                   </View>
-                  {ok && (
-                    <View style={[styles.pill, { backgroundColor: blue }]}>
-                      <Icon name="check" size={15} color="#fff" />
-                      <Text style={[styles.pillText, { color: '#fff' }]}>Đã xong</Text>
+                  <View style={[ui.between, { position: 'absolute', top: 14, left: 14, right: 14 }]}>
+                    <View style={[styles.pill, { backgroundColor: '#fff' }]}>
+                      <Icon name="clock" size={15} color={ink} />
+                      <Text style={styles.pillText}>{s.mins} phút</Text>
+                    </View>
+                    {ok && (
+                      <View style={[styles.pill, { backgroundColor: brand }]}>
+                        <Icon name="check" size={15} color="#fff" />
+                        <Text style={[styles.pillText, { color: '#fff' }]}>Đã xong</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+                <View style={{ paddingHorizontal: compact ? 14 : 18, paddingVertical: compact ? 12 : 18 }}>
+                  <Text style={[styles.name, compact && ui.head]}>{s.name}</Text>
+                  {p && (
+                    <View style={[ui.row, { gap: 6, marginTop: 8 }]}>
+                      <Icon name="map-pin" size={17} color={brand} />
+                      <Text style={[ui.label, { color: brand, flex: 1 }]}>
+                        {p.name}, {blocks[p.building]} {floorName(p.level).toLowerCase()}
+                      </Text>
                     </View>
                   )}
+                  <Text style={[ui.text, { color: muted, marginTop: 9 }]}>{s.note}</Text>
                 </View>
-              </View>
-              <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22 }}>
-                <Text style={styles.name} numberOfLines={2}>{s.name}</Text>
-                {p && (
-                  <View style={[ui.row, { gap: 6, marginTop: 8 }]}>
-                    <Icon name="map-pin" size={17} color={blue} />
-                    <Text style={[ui.label, { color: blue, flex: 1 }]} numberOfLines={1}>
-                      {p.name}, {blocks[p.building]} {floorName(p.level).toLowerCase()}
-                    </Text>
-                  </View>
-                )}
-                <Text style={[ui.text, { color: muted, marginTop: 10, fontSize: 15, lineHeight: 21 }]} numberOfLines={3}>
-                  {s.note}
-                </Text>
-              </View>
+              </ScrollView>
             </View>
           );
         })}
@@ -103,7 +113,14 @@ export default function Journey({ app }) {
       <View style={[ui.row, { justifyContent: 'center', gap: 8, marginBottom: 16 }]}>
         {steps.map((s, i) => (
           <Tap key={s.key} label={`Bước ${i + 1}`} hitSlop={8} onPress={() => goTo(i)}>
-            <View style={{ width: i === at ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === at ? blue : '#d3e4e2' }} />
+            <View
+              style={{
+                width: i === at ? 22 : 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: i === at ? brand : '#D4DAE1',
+              }}
+            />
           </Tap>
         ))}
       </View>
@@ -120,20 +137,27 @@ export default function Journey({ app }) {
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
   card: {
-    borderRadius: 28,
+    borderRadius: 20,
     overflow: 'hidden',
     backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e1efed',
-    shadowColor: '#1e4641',
+    borderColor: '#E3E8EF',
+    shadowColor: ink,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.08,
     shadowRadius: 20,
     elevation: 3,
   },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: 16 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+  },
   pillText: { fontSize: 14, fontWeight: '700', color: ink },
-  name: { fontSize: 24, lineHeight: 30, fontWeight: '700', letterSpacing: -0.5, color: ink },
-};
+  name: { fontSize: 23, lineHeight: 29, fontWeight: '700', letterSpacing: -0.5, color: ink },
+});

@@ -11,14 +11,12 @@ import {
   Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Icon from '../Icon';
+import Icon from './Icon';
 import { groups, locationOf } from './catalog';
 
-export const blue = '#0A8476',
-  ink = '#183632',
-  muted = '#45635f',
-  border = '#e1efed';
-export const tones = Array(4).fill(['#DCF5F0', '#0A8476']);
+import { brand, ink, muted, border, surface, selected, signColor } from './palette';
+export { brand, ink, muted, border } from './palette';
+
 export const ui = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -28,13 +26,13 @@ export const ui = StyleSheet.create({
   text: { fontSize: 16, lineHeight: 23, color: ink },
   label: { fontSize: 16, lineHeight: 22, color: ink, fontWeight: '600' },
   meta: { fontSize: 14, lineHeight: 20, color: muted },
-  action: { fontSize: 15, lineHeight: 21, color: blue, fontWeight: '600' },
-  square: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15 },
+  action: { fontSize: 15, lineHeight: 21, color: brand, fontWeight: '600' },
+  square: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: border },
   field: {
     minHeight: 52,
-    borderRadius: 16,
-    backgroundColor: '#f1f8f7',
+    borderRadius: 13,
+    backgroundColor: surface,
     paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
@@ -46,8 +44,8 @@ export const ui = StyleSheet.create({
     paddingHorizontal: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: blue,
-    borderRadius: 16,
+    backgroundColor: brand,
+    borderRadius: 13,
     flexDirection: 'row',
     gap: 9,
   },
@@ -62,7 +60,7 @@ export const ui = StyleSheet.create({
   },
   floating: {
     backgroundColor: '#fff',
-    shadowColor: '#1e4641',
+    shadowColor: ink,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.12,
     shadowRadius: 9,
@@ -108,14 +106,14 @@ export function Button({
   style = undefined,
   disabled = false,
 }) {
-  const color = secondary ? blue : '#fff';
+  const color = secondary ? brand : '#fff';
   return (
     <Tap
-      style={[ui.button, secondary && { backgroundColor: '#eefbf9' }, style]}
+      style={[ui.button, secondary && { backgroundColor: selected }, style]}
       onPress={onPress}
       disabled={disabled}
     >
-      {!!icon && <Icon name={icon} color={color} />}
+      {!!icon && <Icon name={icon} color={color} filled={icon === 'navigation'} />}
       <Text style={[ui.label, { color, flexShrink: 1, textAlign: 'center' }]}>{children}</Text>
     </Tap>
   );
@@ -129,30 +127,22 @@ export function Heading({ children, back, right = null }) {
     </View>
   );
 }
-export function Entry({
-  title,
-  sub = undefined,
-  icon = 'map-pin',
-  onPress,
-  active = false,
-  extra = null,
-  tone = 0,
-}) {
+export function Entry({ title, sub = undefined, icon = 'map-pin', onPress, active = false, extra = null }) {
   return (
     <Tap
       onPress={onPress}
       selected={active}
       style={[ui.row, ui.line, { paddingVertical: 13, gap: 13, minHeight: 64 }]}
     >
-      <View style={[ui.square, { backgroundColor: tones[tone][0] }]}>
-        <Icon name={icon} color={tones[tone][1]} size={22} />
+      <View style={{ width: 32, alignItems: 'center' }}>
+        <Icon name={icon} color={signColor(icon)} weight="duotone" size={26} />
       </View>
       <View style={ui.flex}>
         <Text style={ui.label}>{title}</Text>
         {!!sub && <Text style={[ui.meta, { marginTop: 2 }]}>{sub}</Text>}
       </View>
       {extra || (
-        <Icon name={active ? 'check' : 'chevron-right'} color={active ? blue : '#78889b'} size={19} />
+        <Icon name={active ? 'check' : 'chevron-right'} color={active ? brand : '#8993A0'} size={19} />
       )}
     </Tap>
   );
@@ -196,7 +186,7 @@ export function Sheet({ title, onClose, children }) {
       >
         <Pressable
           accessibilityLabel="Đóng bảng"
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,40,36,.32)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,30,45,.32)' }]}
           onPress={onClose}
         />
         <View
@@ -206,7 +196,7 @@ export function Sheet({ title, onClose, children }) {
           ]}
         >
           <View
-            style={{ height: 4, width: 38, borderRadius: 4, alignSelf: 'center', backgroundColor: '#d7e7e5' }}
+            style={{ height: 4, width: 38, borderRadius: 4, alignSelf: 'center', backgroundColor: '#D8DDE3' }}
           />
           <View style={[ui.between, { marginTop: 6 }]}>
             <Text style={[ui.title, ui.flex]}>{title}</Text>

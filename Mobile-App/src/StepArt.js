@@ -1,11 +1,44 @@
 import { memo } from 'react';
 import Svg, { Rect, Circle, Path, Ellipse, G } from 'react-native-svg';
 
-// Hình minh hoạ phẳng cho từng bước quy trình. Một họ màu xanh duy nhất.
-const BG = '#E6F6F3', L1 = '#CFEDE7', L2 = '#9ED9CF', A = '#0A8476', D = '#155D53', W = '#FFFFFF';
+// Shared materials for signs, glass, floors and luggage.
+const BG = '#E9F3FA',
+  L1 = '#CEDFEB',
+  L2 = '#86B5D0',
+  A = '#087C77',
+  D = '#214365',
+  W = '#FFFFFF';
+const gold = '#F1A13F',
+  clay = '#C5623F';
 
 function Floor() {
-  return <Rect x={0} y={196} width={300} height={44} fill={L1} />;
+  return (
+    <G>
+      <Path d="M-400 0h1100v196H-400z" fill="#DDECF6" />
+      <Path d="M-400 9h1100v153H-400z" fill="#C9E3F4" />
+      <Circle cx={240} cy={61} r={33} fill="#FFE4AD" />
+      <Path
+        d="M0 89h80Q64 73 50 78 35 54 12 77H0zM192 65h103q-13-9-24-8-15-23-36-9-15-3-23 11z"
+        fill="#F7FCFE"
+      />
+      <Path
+        d="M-400 140H0v-15h26v7h25v-27h18v12h17v22h83v-13h31v-16h12v10h28v-17h35v20h22v6h404v33H-400z"
+        fill="#ABCEE4"
+      />
+      <Path
+        d="M-400 162h1100M-400 91h1100M34 0v162M110 0v162M190 0v162M266 0v162"
+        stroke="#F7FBFE"
+        strokeWidth={5}
+      />
+      <Path d="M-400 196h1100v300H-400z" fill={L1} />
+      <Path
+        d="M27 196l-210 264M105 196 21 460m174-264 84 264m-6-264 210 264M-400 218h1100M-400 257h1100M-400 326h1100"
+        stroke="#EEF5F9"
+        strokeWidth={1.5}
+      />
+      <Ellipse cx={153} cy={199} rx={134} ry={7} fill="#A6BECE" opacity={0.65} />
+    </G>
+  );
 }
 
 function Checkin() {
@@ -15,19 +48,23 @@ function Checkin() {
       {/* Bảng số quầy */}
       <Rect x={147} y={58} width={6} height={56} fill={D} />
       <Rect x={100} y={30} width={100} height={46} rx={8} fill={D} />
-      <Rect x={114} y={44} width={22} height={18} rx={3} fill={A} />
+      <Rect x={114} y={44} width={22} height={18} rx={3} fill={gold} />
       <Rect x={144} y={46} width={42} height={5} rx={2.5} fill={W} opacity={0.9} />
       <Rect x={144} y={56} width={28} height={5} rx={2.5} fill={W} opacity={0.5} />
       {/* Quầy */}
       <Rect x={70} y={120} width={170} height={78} rx={10} fill={L2} />
       <Rect x={60} y={110} width={190} height={16} rx={6} fill={A} />
       <Rect x={186} y={92} width={34} height={22} rx={4} fill={D} />
+      <Path d="M74 126h162v7H74zM199 134v60h32v-60z" fill="#5D91B1" />
+      <Path d="M91 150h52m-52 9h38" stroke="#D2E7F3" strokeWidth={4} />
+      <Path d="M184 93h38v18h-38z" fill="#2A4962" />
+      <Path d="M188 96h30v11h-30z" fill="#99DCD3" />
       {/* Băng cân hành lý */}
       <Rect x={244} y={170} width={46} height={28} rx={6} fill={L2} />
       <Rect x={244} y={164} width={46} height={8} rx={4} fill={D} />
       {/* Vali */}
-      <Rect x={44} y={118} width={8} height={26} rx={4} fill={D} />
-      <Rect x={22} y={140} width={52} height={64} rx={10} fill={A} />
+      <Path d="M39 143v-24h18v24" stroke={D} strokeWidth={4} fill="none" />
+      <Rect x={22} y={140} width={52} height={64} rx={10} fill={gold} />
       <Rect x={34} y={150} width={6} height={44} rx={3} fill={W} opacity={0.35} />
       <Rect x={56} y={150} width={6} height={44} rx={3} fill={W} opacity={0.35} />
       <Circle cx={32} cy={207} r={5} fill={D} />
@@ -78,7 +115,9 @@ function Gate() {
       <Rect x={148} y={32} width={4} height={124} fill={W} />
       {/* Ghế chờ */}
       <Rect x={40} y={176} width={220} height={8} rx={4} fill={D} />
-      {[48, 104, 160, 216].map((x) => <Rect key={x} x={x} y={160} width={44} height={20} rx={7} fill={A} />)}
+      {[48, 104, 160, 216].map((x) => (
+        <Rect key={x} x={x} y={160} width={44} height={20} rx={7} fill={A} />
+      ))}
     </G>
   );
 }
@@ -92,9 +131,9 @@ function Baggage() {
       <Rect x={70} y={60} width={50} height={5} rx={2.5} fill={W} opacity={0.8} />
       <Rect x={14} y={158} width={272} height={30} rx={15} fill={L2} />
       <Rect x={14} y={180} width={272} height={12} rx={6} fill={D} />
-      <Rect x={40} y={118} width={52} height={44} rx={8} fill={A} />
+      <Rect x={40} y={118} width={52} height={44} rx={8} fill={gold} />
       <Rect x={110} y={126} width={44} height={36} rx={8} fill={D} />
-      <Rect x={172} y={108} width={60} height={54} rx={9} fill={A} />
+      <Rect x={172} y={108} width={60} height={54} rx={9} fill={clay} />
       <Rect x={194} y={98} width={16} height={12} rx={4} fill="none" stroke={D} strokeWidth={4} />
       <Rect x={246} y={134} width={30} height={28} rx={6} fill={L1} />
     </G>
@@ -109,7 +148,14 @@ function Exit() {
       <Rect x={84} y={50} width={62} height={148} fill={W} />
       <Rect x={154} y={50} width={62} height={148} fill={W} opacity={0.75} />
       <Rect x={98} y={12} width={104} height={28} rx={8} fill={A} />
-      <Path d="M140 26 h20 M154 20 l6 6 l-6 6" stroke={W} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path
+        d="M140 26 h20 M154 20 l6 6 l-6 6"
+        stroke={W}
+        strokeWidth={3.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
       <Rect x={232} y={150} width={56} height={34} rx={10} fill={D} />
       <Circle cx={246} cy={186} r={8} fill={D} />
       <Circle cx={276} cy={186} r={8} fill={D} />
@@ -132,7 +178,7 @@ function Reception() {
       <Rect x={60} y={110} width={196} height={16} rx={6} fill={A} />
       <Rect x={188} y={90} width={36} height={22} rx={4} fill={D} />
       {/* Máy lấy số */}
-      <Rect x={20} y={100} width={40} height={98} rx={8} fill={A} />
+      <Rect x={20} y={100} width={40} height={98} rx={8} fill={gold} />
       <Rect x={28} y={110} width={24} height={20} rx={3} fill={W} opacity={0.9} />
       <Rect x={30} y={140} width={20} height={4} rx={2} fill={D} />
       <Rect x={34} y={144} width={12} height={16} rx={2} fill={W} />
@@ -227,7 +273,15 @@ function Pharmacy() {
         <Rect key={y} x={30} y={y + 32} width={240} height={6} fill={D} />
       ))}
       {[44, 78, 112, 186, 220].map((x, i) => (
-        <Rect key={x} x={x} y={i % 2 ? 54 : 48} width={26} height={i % 2 ? 30 : 36} rx={4} fill={i % 3 ? W : A} />
+        <Rect
+          key={x}
+          x={x}
+          y={i % 2 ? 54 : 48}
+          width={26}
+          height={i % 2 ? 30 : 36}
+          rx={4}
+          fill={i % 3 ? W : A}
+        />
       ))}
       {[44, 80, 196, 232].map((x, i) => (
         <Rect key={x} x={x} y={96} width={28} height={28} rx={6} fill={i % 2 ? A : W} />
@@ -248,7 +302,7 @@ function Entrance() {
     <G>
       <Floor />
       {/* Toà nhà */}
-      <Rect x={30} y={40} width={240} height={158} rx={6} fill={L2} />
+      <Rect x={30} y={40} width={240} height={158} rx={6} fill={clay} />
       <Rect x={20} y={28} width={260} height={18} rx={6} fill={D} />
       {[50, 100, 186, 236].map((x) => (
         <Rect key={x} x={x} y={62} width={22} height={30} rx={3} fill={W} opacity={0.8} />
@@ -278,7 +332,15 @@ function Office() {
         <G key={y}>
           <Rect x={200} y={y + 32} width={84} height={6} fill={D} />
           {[210, 226, 242, 258].map((x, i) => (
-            <Rect key={x} x={x} y={y + 4 + (i % 2) * 4} width={12} height={28 - (i % 2) * 4} rx={2} fill={i % 2 ? A : W} />
+            <Rect
+              key={x}
+              x={x}
+              y={y + 4 + (i % 2) * 4}
+              width={12}
+              height={28 - (i % 2) * 4}
+              rx={2}
+              fill={i % 2 ? A : W}
+            />
           ))}
         </G>
       ))}
@@ -313,7 +375,7 @@ function Library() {
                   width={i % 2 ? 10 : 12}
                   height={38 - (i % 3) * 3}
                   rx={2}
-                  fill={i % 3 === 0 ? A : i % 3 === 1 ? L2 : W}
+                  fill={i % 3 === 0 ? clay : i % 3 === 1 ? gold : W}
                 />
               ))}
             </G>
@@ -333,11 +395,18 @@ function Classroom() {
       <Rect x={50} y={34} width={200} height={76} rx={4} fill={A} />
       <Rect x={66} y={50} width={90} height={6} rx={3} fill={W} opacity={0.85} />
       <Rect x={66} y={64} width={60} height={6} rx={3} fill={W} opacity={0.55} />
-      <Path d="M180 90 L200 60 L220 90 Z" fill="none" stroke={W} strokeWidth={4} strokeLinejoin="round" opacity={0.8} />
+      <Path
+        d="M180 90 L200 60 L220 90 Z"
+        fill="none"
+        stroke={W}
+        strokeWidth={4}
+        strokeLinejoin="round"
+        opacity={0.8}
+      />
       {/* Bàn học */}
       {[24, 112, 200].map((x) => (
         <G key={x}>
-          <Rect x={x} y={150} width={76} height={12} rx={5} fill={L2} />
+          <Rect x={x} y={150} width={76} height={12} rx={5} fill={gold} />
           <Rect x={x + 8} y={162} width={8} height={36} fill={D} />
           <Rect x={x + 60} y={162} width={8} height={36} fill={D} />
           <Rect x={x + 22} y={138} width={30} height={12} rx={3} fill={W} />
@@ -367,7 +436,13 @@ const ART = {
 function StepArt({ step, fit = 'meet' }) {
   const Art = ART[step] || Gate;
   return (
-    <Svg width="100%" height="100%" viewBox="0 0 300 240" preserveAspectRatio={'xMidYMax ' + fit} style={{ backgroundColor: BG }}>
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox="0 0 300 240"
+      preserveAspectRatio={'xMidYMid ' + fit}
+      style={{ backgroundColor: BG }}
+    >
       <Art />
     </Svg>
   );
