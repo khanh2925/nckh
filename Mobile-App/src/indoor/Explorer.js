@@ -31,6 +31,8 @@ import * as Linking from 'expo-linking';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 import { Scanner, Settings, Report } from './Extras';
+import CameraGuide from './CameraGuide';
+import { askMotion } from './sensors';
 import { load, save, defaults } from './store';
 import { LevelRail, RouteSegments } from './MapControls';
 
@@ -513,17 +515,38 @@ function MapPage({ app }) {
             <View style={styles.bar}>
               <View style={[styles.barFill, { width: `${(walk.walked / walk.total) * 100}%` }]} />
             </View>
-            <View style={ui.row}>
-              <Button secondary onPress={() => setPanel('end')}>
-                Dừng
-              </Button>
-              <Button style={ui.flex} onPress={walk.toggle}>
-                {walk.playing ? 'Tạm dừng' : 'Đi tiếp'}
-              </Button>
-              <Button secondary onPress={walk.faster}>
-                {walk.rate}×
-              </Button>
-            </View>
+            {walk.mode === 'steps' ? (
+              <>
+                <Tracking walk={walk} />
+                <View style={ui.row}>
+                  <Button secondary onPress={() => setPanel('end')}>
+                    Dừng
+                  </Button>
+                  <Button style={ui.flex} icon="camera" onPress={() => go('camera')}>
+                    Camera chỉ hướng
+                  </Button>
+                  <Square
+                    name="locate"
+                    label="Đặt lại vị trí về chấm trên tuyến"
+                    color={brand}
+                    style={{ backgroundColor: activeSurface, width: 52, height: 52 }}
+                    onPress={walk.recenter}
+                  />
+                </View>
+              </>
+            ) : (
+              <View style={ui.row}>
+                <Button secondary onPress={() => setPanel('end')}>
+                  Dừng
+                </Button>
+                <Button style={ui.flex} onPress={walk.toggle}>
+                  {walk.playing ? 'Tạm dừng' : 'Đi tiếp'}
+                </Button>
+                <Button secondary onPress={walk.faster}>
+                  {walk.rate}×
+                </Button>
+              </View>
+            )}
           </>
         ) : (
           <>
@@ -550,12 +573,24 @@ function MapPage({ app }) {
               <Button
                 icon="navigation"
                 style={ui.flex}
-                onPress={() => {
+                onPress={async () => {
+                  await askMotion();
                   walk.restart();
+                  walk.setMode('steps');
                   go('walk');
                 }}
               >
-                Mô phỏng đi bộ
+                Bắt đầu đi
+              </Button>
+              <Button
+                secondary
+                onPress={() => {
+                  walk.restart();
+                  walk.setMode('sim');
+                  go('walk');
+                }}
+              >
+                Mô phỏng
               </Button>
             </View>
           </>
@@ -705,6 +740,17 @@ function Options({ app }) {
       {panel === 'more' && (
         <>
           <Entry title="Các bước" icon="list-checks" onPress={() => setPanel('steps')} />
+          <Entry title="Camera chỉ hướng" icon="camera" onPress={() => go('camera')} />
+          <Entry
+            title={app.walk.mode === 'steps' ? 'Chuyển sang mô phỏng' : 'Đi theo bước chân thật'}
+            sub={app.walk.mode === 'steps' ? 'Chấm tự đi dọc tuyến' : 'Đếm bước, la bàn và bộ lọc hạt'}
+            icon={app.walk.mode === 'steps' ? 'navigation' : 'locate'}
+            onPress={async () => {
+              if (app.walk.mode !== 'steps') await askMotion();
+              app.walk.setMode(app.walk.mode === 'steps' ? 'sim' : 'steps');
+              setPanel(null);
+            }}
+          />
           <Entry title="Chia sẻ tuyến" icon="share" onPress={app.share} />
           <Entry title="Báo sai đường" icon="warning" onPress={() => go('report')} />
           <Entry title="Cài đặt chỉ đường" icon="settings" onPress={() => go('settings')} />
@@ -783,7 +829,8 @@ export default function Explorer() {
   const [dest, setDest] = useState(null),
     [origin, setOrigin] = useState(null),
     [route, setRoute] = useState(null);
-  const walk = useWalk(route, page === 'walk' && !panel);
+  // Màn camera dùng chung tiến độ đang đi; camera cần la bàn cả khi mô phỏng.
+  const walk = useWalk(route, (page === 'walk' || page === 'camera') && !panel, page === 'camera');
   // Điểm đã lưu và cài đặt nằm trên máy, mở lại app vẫn còn.
   const [saved, setSaved] = useState([]),
     [settings, setSettings] = useState(defaults),
@@ -824,7 +871,7 @@ export default function Explorer() {
     return () => clearTimeout(timer);
   }, [notice]);
   // Đang đi: sang chỗ rẽ mới, tới thang, tới nơi thì rung và đọc chỉ dẫn (theo Cài đặt).
-  const cue = page !== 'walk' ? null : walk.done ? 'Đã tới ' + dest.name : walk.waiting ? walk.step.text : walk.next?.text;
+  const cue = page !== 'walk' && page !== 'camera' ? null : walk.done ? 'Đã tới ' + dest.name : walk.waiting ? walk.step.text : walk.next?.text;
   useEffect(() => {
     if (!cue) return;
     if (settings.haptics && Platform.OS !== 'web')
@@ -984,6 +1031,10 @@ export default function Explorer() {
       return;
     }
     if (page === 'settings' && beforeFrom === 'walk' && route) {
+      go('walk');
+      return;
+    }
+    if (page === 'camera') {
       go('walk');
       return;
     }
@@ -1210,6 +1261,8 @@ export default function Explorer() {
           <Settings app={app} />
         ) : page === 'report' ? (
           <Report app={app} />
+        ) : page === 'camera' ? (
+          <CameraGuide app={app} />
         ) : (
           <MapPage key={page + code} app={app} />
         )}
@@ -1262,6 +1315,25 @@ export default function Explorer() {
 }
 
 // Ô số tầng lớn trên thẻ đổi tầng: tầng đang đứng xám, tầng sắp tới xanh ngọc.
+// Dòng trạng thái khi đi theo bước chân: cảm biến có chạy không, đã đếm bao nhiêu bước, sai số bao nhiêu.
+function Tracking({ walk }) {
+  const text =
+    walk.sensors === 'none'
+      ? 'Máy này không đọc được cảm biến bước chân. Mở bằng Expo Go trên điện thoại, hoặc chọn Thêm, Chuyển sang mô phỏng.'
+      : walk.sensors !== 'ok'
+        ? 'Đang mở cảm biến bước chân'
+        : !walk.fix?.steps
+          ? 'Cầm máy trước ngực và bắt đầu đi'
+          : `Theo bước chân: ${walk.fix.steps} bước, sai số khoảng ${Math.max(1, Math.round(walk.fix.spread))} m` +
+            (walk.heading == null ? ', chưa có la bàn' : '');
+  return (
+    <View style={[ui.row, { gap: 8 }]}>
+      <Icon name={walk.sensors === 'none' ? 'warning' : 'locate'} size={18} color={walk.sensors === 'none' ? '#B3261E' : brand} />
+      <Text style={[ui.meta, ui.flex]}>{text}</Text>
+    </View>
+  );
+}
+
 function FloorBox({ level, active = false }) {
   return (
     <View style={[styles.floorBox, active && { backgroundColor: brand, borderColor: brand }]}>

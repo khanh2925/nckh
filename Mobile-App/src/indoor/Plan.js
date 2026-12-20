@@ -378,6 +378,17 @@ export default function Plan({
           {track && !user && <Direction track={track} scale={scale} x={x} y={y} />}
           {user && (
             <G transform={`translate(${user.x * scale + x} ${user.y * scale + y})`}>
+              {/* Theo bước chân: vòng sai số của bộ lọc hạt */}
+              {!!user.acc && (
+                <Circle
+                  r={Math.max(16, user.acc * scale)}
+                  fill={brand}
+                  opacity={0.12}
+                  stroke={brand}
+                  strokeOpacity={0.35}
+                  strokeWidth={1.5}
+                />
+              )}
               <Path d="M0 0 L30 -17 A34 34 0 0 1 30 17 Z" transform={`rotate(${user.angle})`} fill={brand} opacity={0.22} />
               <Circle r={12} fill="#fff" />
               <Circle r={8.5} fill={brand} />
